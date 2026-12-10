@@ -1,11 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder mark: three index lines with square bullets. -->
+<!-- Indexium mark: two round-capped lambdas (ii / x / m) with yin-yang dots. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="@color/icon_foreground" android:pathData="M34,36h6v6h-6z M44,36h30v6h-30z" />
-    <path android:fillColor="@color/icon_foreground" android:pathData="M34,51h6v6h-6z M44,51h30v6h-30z" />
-    <path android:fillColor="@color/icon_foreground" android:pathData="M34,66h6v6h-6z M44,66h30v6h-30z" />
+    <group android:alpha="0.42">
+        <path
+            android:pathData="M36.42,67.64 L46.97,40.36 L57.52,67.64"
+            android:strokeColor="#FF1B1B1F"
+            android:strokeWidth="4.08"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M58.50,58.36 a2.53,2.53 0 1,0 5.06,0 a2.53,2.53 0 1,0 -5.06,0"
+            android:fillColor="#FF1B1B1F" />
+    </group>
+    <path
+        android:pathData="M50.48,67.64 L61.03,40.36 L71.58,67.64"
+        android:strokeColor="#FF1B1B1F"
+        android:strokeWidth="4.08"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M44.44,58.36 a2.53,2.53 0 1,0 5.06,0 a2.53,2.53 0 1,0 -5.06,0"
+        android:fillColor="#FF1B1B1F" />
 </vector>

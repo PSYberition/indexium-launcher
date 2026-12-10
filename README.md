@@ -43,6 +43,13 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.5: new launcher icon
+
+- **Launcher icon**: the placeholder lines are replaced by the Indexium mark (two lambdas with
+  yin-yang dots). It ships as an adaptive icon with a pastel blue background (#B2C4FF), a two-tone
+  foreground (#1B1B1F with a 42% layer) and a monochrome layer that keeps the two-tone alpha for
+  Android 13+ themed icons. `ic_launcher` and `ic_launcher_round` live in `mipmap-anydpi-v26`.
+
 ## 0.7.4: search apps menu, contact card colours, direct calling, support link
 
 - **Search apps menu**: long-pressing an icon in the search apps bar (History and the app drawer)
