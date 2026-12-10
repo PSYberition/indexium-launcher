@@ -2,6 +2,8 @@ package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,4 +91,24 @@ fun SearchBar(
             }
         },
     )
+}
+
+/** Round menu button beside the search pill: same height and tint as the pill. */
+@Composable
+fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(SearchBarHeight)
+            .clip(CircleShape)
+            .background(SearchBarTint)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_menu),
+            contentDescription = "Settings",
+            colorFilter = ColorFilter.tint(Color.White),
+            modifier = Modifier.size(24.dp),
+        )
+    }
 }

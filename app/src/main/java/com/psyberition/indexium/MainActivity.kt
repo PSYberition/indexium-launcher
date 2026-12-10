@@ -45,6 +45,19 @@ import com.psyberition.indexium.ui.BottomFrostExtraHeight
 import com.psyberition.indexium.ui.TopFrostExtraHeight
 import com.psyberition.indexium.ui.TopContentExtraPadding
 import com.psyberition.indexium.ui.edgeFrost
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import com.psyberition.indexium.data.IconPacks
+import com.psyberition.indexium.ui.AppInfo
+import com.psyberition.indexium.ui.CreditsPage
+import com.psyberition.indexium.ui.IconPackPage
+import com.psyberition.indexium.ui.MenuButton
+import com.psyberition.indexium.ui.SettingsPage
+import com.psyberition.indexium.ui.rememberIconPacks
+import androidx.compose.ui.platform.LocalContext
+
+private enum class Page { Home, Settings, IconPacks, Credits }
 
 /** The HOME activity: the full app list over the wallpaper, with a search pill at the bottom. */
 class MainActivity : ComponentActivity() {
@@ -119,9 +132,25 @@ class MainActivity : ComponentActivity() {
                 val keyboard = LocalSoftwareKeyboardController.current
                 val focusManager = LocalFocusManager.current
 
+                var page by rememberSaveable { mutableStateOf(Page.Home) }
+                val iconPack by viewModel.iconPack.collectAsState()
+                val iconEpoch by viewModel.iconEpoch.collectAsState()
+                val context = LocalContext.current
+                val iconPackName = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } }
+                val appInfo = remember {
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    AppInfo(
+                        name = getString(R.string.app_name),
+                        versionName = info.versionName.orEmpty(),
+                        versionCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info),
+                        packageName = packageName,
+                    )
+                }
+
                 val resetCount = homeResetCount.intValue
                 LaunchedEffect(resetCount) {
                     if (resetCount > 0) {
+                        page = Page.Home
                         query = ""
                         focusManager.clearFocus(force = true)
                         keyboard?.hide()
@@ -136,10 +165,15 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Back clears the search first; otherwise it does nothing on the home screen.
-                BackHandler(enabled = true) {
+                BackHandler(enabled = page == Page.Home) {
                     if (query.isNotEmpty()) query = ""
                     focusManager.clearFocus(force = true)
                     keyboard?.hide()
+                }
+
+                // Back inside settings steps up one level, ending at the launcher.
+                BackHandler(enabled = page != Page.Home) {
+                    page = if (page == Page.IconPacks || page == Page.Credits) Page.Settings else Page.Home
                 }
 
                 // Any new query starts at the bottom of the (reversed) list, next to the search pill.
@@ -149,12 +183,13 @@ class MainActivity : ComponentActivity() {
                 val loadIcon = remember { viewModel::loadIcon }
                 val launch = remember { viewModel::launch }
 
-                Box(Modifier.fillMaxSize()) {
+                if (page == Page.Home) Box(Modifier.fillMaxSize()) {
                     AppList(
                         apps = filtered,
                         cachedIcon = cachedIcon,
                         loadIcon = loadIcon,
                         onAppClick = launch,
+                        iconEpoch = iconEpoch,
                         state = gridState,
                         // Top and bottom edge frost is drawn by the grid itself (blurred copy of
                         // its own content), so it needs no separate overlay composables.
@@ -170,10 +205,7 @@ class MainActivity : ComponentActivity() {
                             bottom = searchAreaBottom,
                         ),
                     )
-                    SearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
+                    Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(
@@ -181,7 +213,41 @@ class MainActivity : ComponentActivity() {
                                 end = SearchBarSideMargin,
                                 bottom = bottomInset + SearchBarBottomMargin,
                             ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SearchBar(
+                            query = query,
+                            onQueryChange = { query = it },
+                            onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(SearchBarSideMargin))
+                        MenuButton(onClick = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            page = Page.Settings
+                        })
+                    }
+                } else when (page) {
+                    Page.Settings -> SettingsPage(
+                        iconPackLabel = iconPackName ?: "System icons",
+                        app = appInfo,
+                        onBack = { page = Page.Home },
+                        onOpenIconPacks = { page = Page.IconPacks },
+                        onOpenCredits = { page = Page.Credits },
                     )
+                    Page.IconPacks -> IconPackPage(
+                        packs = rememberIconPacks { viewModel.installedIconPacks() },
+                        selected = iconPack,
+                        onSelect = viewModel::setIconPack,
+                        onBack = { page = Page.Settings },
+                    )
+                    Page.Credits -> CreditsPage(
+                        app = appInfo,
+                        iconPackName = iconPackName,
+                        onBack = { page = Page.Settings },
+                    )
+                    Page.Home -> Unit
                 }
             }
         }

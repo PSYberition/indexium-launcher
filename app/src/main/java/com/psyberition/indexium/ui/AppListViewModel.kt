@@ -15,6 +15,13 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     val apps: StateFlow<List<AppEntry>> = repository.apps
 
+    val iconPack: StateFlow<String?> = repository.iconPack
+    val iconEpoch: StateFlow<Int> = repository.iconEpoch
+
+    fun setIconPack(packageName: String?) = repository.setIconPack(packageName)
+
+    suspend fun installedIconPacks() = repository.installedIconPacks()
+
     init {
         repository.start()
     }

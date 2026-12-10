@@ -34,6 +34,19 @@ class AppRepository(
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
 
+    private val prefs = appContext.getSharedPreferences("indexium", Context.MODE_PRIVATE)
+
+    /** Selected icon pack package, or null for system icons. */
+    private val _iconPack = MutableStateFlow(prefs.getString(PREF_ICON_PACK, null))
+    val iconPack: StateFlow<String?> = _iconPack.asStateFlow()
+
+    /** Bumped whenever icons must be re-read (pack changed or finished loading). */
+    private val _iconEpoch = MutableStateFlow(0)
+    val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
+
+    @Volatile private var activePack: IconPack? = null
+    private var packJob: Job? = null
+
     private val iconCache = LruCache<String, Bitmap>(ICON_CACHE_SIZE)
     private val reloadMutex = Mutex()
     private var reloadJob: Job? = null
@@ -57,7 +70,27 @@ class AppRepository(
         started = true
         launcherApps.registerCallback(callback)
         reload()
+        applyIconPack(_iconPack.value, persist = false)
     }
+
+    /** Selects an icon pack ([packageName] null = system icons), persists it and refreshes icons. */
+    fun setIconPack(packageName: String?) = applyIconPack(packageName, persist = true)
+
+    private fun applyIconPack(packageName: String?, persist: Boolean) {
+        if (persist) prefs.edit().apply { if (packageName == null) remove(PREF_ICON_PACK) else putString(PREF_ICON_PACK, packageName) }.apply()
+        _iconPack.value = packageName
+        packJob?.cancel()
+        packJob = scope.launch {
+            val pack = if (packageName == null) null
+            else withContext(Dispatchers.IO) { IconPacks.load(appContext, packageName, densityDpi) }
+            activePack = pack
+            iconCache.evictAll()
+            _iconEpoch.value++
+        }
+    }
+
+    suspend fun installedIconPacks(): List<IconPackInfo> =
+        withContext(Dispatchers.IO) { IconPacks.list(appContext) }
 
     fun stop() {
         if (!started) return
@@ -94,12 +127,20 @@ class AppRepository(
     suspend fun loadIcon(entry: AppEntry): Bitmap? {
         iconCache.get(entry.key)?.let { return it }
         return withContext(Dispatchers.IO) {
-            iconCache.get(entry.key) ?: runCatching {
-                launcherApps.getActivityList(entry.componentName.packageName, entry.user)
-                    .firstOrNull { it.componentName == entry.componentName }
-                    ?.getBadgedIcon(densityDpi)
-                    ?.toBitmap(iconSizePx, iconSizePx)
-            }.getOrNull()?.also { iconCache.put(entry.key, it) }
+            iconCache.get(entry.key) ?: run {
+                val pack = activePack
+                val icon = pack?.iconFor(
+                    entry.componentName.packageName, entry.componentName.className, iconSizePx,
+                ) ?: runCatching {
+                    launcherApps.getActivityList(entry.componentName.packageName, entry.user)
+                        .firstOrNull { it.componentName == entry.componentName }
+                        ?.getBadgedIcon(densityDpi)
+                        ?.toBitmap(iconSizePx, iconSizePx)
+                }.getOrNull()
+                // Don't cache a result computed for a pack that has since been replaced.
+                if (icon != null && pack === activePack) iconCache.put(entry.key, icon)
+                icon
+            }
         }
     }
 
@@ -113,6 +154,7 @@ class AppRepository(
     }
 
     private companion object {
+        const val PREF_ICON_PACK = "icon_pack"
         const val ICON_CACHE_SIZE = 256
         const val ICON_SIZE_DP = 48
     }

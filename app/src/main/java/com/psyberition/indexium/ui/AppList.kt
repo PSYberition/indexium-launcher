@@ -64,6 +64,7 @@ fun AppList(
     cachedIcon: (AppEntry) -> Bitmap?,
     loadIcon: suspend (AppEntry) -> Bitmap?,
     onAppClick: (AppEntry) -> Unit,
+    iconEpoch: Int = 0,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyGridState = rememberLazyGridState(),
@@ -97,6 +98,7 @@ fun AppList(
                     iconOnRight = index % GridColumns == GridColumns - 1,
                     cachedIcon = cachedIcon,
                     loadIcon = loadIcon,
+                    iconEpoch = iconEpoch,
                     onClick = { onAppClick(cell.entry) },
                 )
                 GridCell.Placeholder -> Spacer(Modifier)
@@ -135,6 +137,7 @@ private fun AppCard(
     iconOnRight: Boolean,
     cachedIcon: (AppEntry) -> Bitmap?,
     loadIcon: suspend (AppEntry) -> Bitmap?,
+    iconEpoch: Int,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(CardCornerRadius)
@@ -148,9 +151,9 @@ private fun AppCard(
         if (iconOnRight) {
             AppLabel(entry.label, TextAlign.End, Modifier.weight(1f))
             Spacer(Modifier.width(CardIconLabelSpacing))
-            AppIcon(entry, cachedIcon, loadIcon, Modifier.size(CardIconSize))
+            AppIcon(entry, cachedIcon, loadIcon, iconEpoch, Modifier.size(CardIconSize))
         } else {
-            AppIcon(entry, cachedIcon, loadIcon, Modifier.size(CardIconSize))
+            AppIcon(entry, cachedIcon, loadIcon, iconEpoch, Modifier.size(CardIconSize))
             Spacer(Modifier.width(CardIconLabelSpacing))
             AppLabel(entry.label, TextAlign.Start, Modifier.weight(1f))
         }
@@ -175,14 +178,17 @@ private fun AppIcon(
     entry: AppEntry,
     cachedIcon: (AppEntry) -> Bitmap?,
     loadIcon: suspend (AppEntry) -> Bitmap?,
+    iconEpoch: Int,
     modifier: Modifier = Modifier,
 ) {
     // Wrap the bitmap once per load, not on every recomposition.
     val bitmap by produceState<ImageBitmap?>(
         initialValue = cachedIcon(entry)?.asImageBitmap(),
-        entry.key,
+        entry.key, iconEpoch,
     ) {
-        if (value == null) value = loadIcon(entry)?.asImageBitmap()
+        // After a pack change the old image stays until the new one is ready (no flicker).
+        val fresh = cachedIcon(entry) ?: loadIcon(entry)
+        if (fresh != null) value = fresh.asImageBitmap()
     }
     val icon = bitmap
     if (icon != null) {
