@@ -99,7 +99,7 @@ fun ContactCardDialog(
             Spacer(Modifier.size(12.dp))
             Text(
                 contact.name,
-                color = Color.White,
+                color = LocalSurface.current.content,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                 textAlign = TextAlign.Center,
                 maxLines = 3,
@@ -136,7 +136,7 @@ fun ContactCardDialog(
 
             if (linked.isNotEmpty()) {
                 Spacer(Modifier.size(14.dp))
-                Text("Linked", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelLarge)
+                Text("Linked", Modifier.fillMaxWidth(), color = LocalSurface.current.contentMuted, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.size(6.dp))
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -193,8 +193,8 @@ private fun ContactLine(title: String, subtitle: String, actions: @Composable ()
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = LocalSurface.current.content, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = LocalSurface.current.contentMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         actions()
     }
@@ -205,7 +205,7 @@ private fun LinkedChip(key: String, label: String, vm: AppListViewModel, onOpen:
     Row(
         Modifier
             .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(LocalSurface.current.control)
             .clickable(onClick = onOpen)
             .padding(start = 8.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -215,7 +215,7 @@ private fun LinkedChip(key: String, label: String, vm: AppListViewModel, onOpen:
         Text(
             label,
             Modifier.padding(end = 4.dp).widthIn(max = 140.dp),
-            color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = LocalSurface.current.content, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Box(
             Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onUnlink),
@@ -223,7 +223,7 @@ private fun LinkedChip(key: String, label: String, vm: AppListViewModel, onOpen:
         ) {
             Image(
                 painterResource(R.drawable.ic_close), "Unlink $label",
-                colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.8f)), modifier = Modifier.size(16.dp),
+                colorFilter = ColorFilter.tint(LocalSurface.current.contentMuted), modifier = Modifier.size(16.dp),
             )
         }
     }

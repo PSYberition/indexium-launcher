@@ -80,6 +80,24 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_COMPACT_SEARCH_BAR, on).apply()
     }
 
+    /** "Show favorites in history": off by default, so dock favorites are hidden from the History page. */
+    private val _showFavoritesInHistory = MutableStateFlow(prefs.getBoolean(PREF_SHOW_FAVORITES_IN_HISTORY, false))
+    val showFavoritesInHistory: StateFlow<Boolean> = _showFavoritesInHistory.asStateFlow()
+
+    fun setShowFavoritesInHistory(on: Boolean) {
+        _showFavoritesInHistory.value = on
+        prefs.edit().putBoolean(PREF_SHOW_FAVORITES_IN_HISTORY, on).apply()
+    }
+
+    /** The look of the search pill, Settings cards and dialogs. */
+    private val _surfaceStyle = MutableStateFlow(SurfaceStyle.fromName(prefs.getString(PREF_SURFACE_STYLE, null)))
+    val surfaceStyle: StateFlow<SurfaceStyle> = _surfaceStyle.asStateFlow()
+
+    fun setSurfaceStyle(style: SurfaceStyle) {
+        _surfaceStyle.value = style
+        prefs.edit().putString(PREF_SURFACE_STYLE, style.name).apply()
+    }
+
     /** Bumped whenever icons must be re-read (pack changed or finished loading). */
     private val _iconEpoch = MutableStateFlow(0)
     val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
@@ -354,6 +372,8 @@ class AppRepository(
         const val PREF_ICON_FORCE = "icon_force"
         const val PREF_COLORED_CARDS = "colored_cards"
         const val PREF_COMPACT_SEARCH_BAR = "compact_search_bar"
+        const val PREF_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
+        const val PREF_SURFACE_STYLE = "surface_style"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60
     }

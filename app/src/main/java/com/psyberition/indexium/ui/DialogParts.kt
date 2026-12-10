@@ -55,8 +55,7 @@ internal fun LauncherDialog(onDismiss: () -> Unit, content: @Composable ColumnSc
             Modifier
                 .fillMaxWidth()
                 .clip(DialogShape)
-                .background(DialogSurface)
-                .border(1.dp, DialogBorder, DialogShape),
+                .surfaceFill(LocalSurface.current, DialogShape),
         ) { content() }
     }
 }
@@ -85,8 +84,7 @@ internal fun LauncherPanel(onDismiss: () -> Unit, content: @Composable ColumnSco
                     .fillMaxWidth()
                     .fillMaxHeight(0.86f)
                     .clip(DialogShape)
-                    .background(DialogSurface)
-                    .border(1.dp, DialogBorder, DialogShape)
+                    .surfaceFill(LocalSurface.current, DialogShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
             ) { content() }
         }
@@ -98,7 +96,7 @@ internal fun DialogTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-        color = Color.White,
+        color = LocalSurface.current.content,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -119,11 +117,11 @@ internal fun ActionRow(iconRes: Int, text: String, onClick: () -> Unit) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(Color.White),
+            colorFilter = ColorFilter.tint(LocalSurface.current.content),
             modifier = Modifier.size(24.dp),
         )
         Spacer(Modifier.width(16.dp))
-        Text(text, Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.weight(1f), color = LocalSurface.current.content, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -141,14 +139,14 @@ internal fun RoundIconButton(
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .background(LocalSurface.current.control)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = description,
-            colorFilter = ColorFilter.tint(Color.White),
+            colorFilter = ColorFilter.tint(LocalSurface.current.content),
             modifier = Modifier.size(iconSize),
         )
     }
@@ -172,7 +170,7 @@ internal fun KeyIcon(
         fallbackRes != null -> Image(
             painter = painterResource(fallbackRes),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.85f)),
+            colorFilter = ColorFilter.tint(LocalSurface.current.contentMuted),
             modifier = modifier.size(size * 0.7f),
         )
         else -> Spacer(modifier.size(size))
@@ -190,14 +188,15 @@ internal fun DialogTextField(
     imeAction: ImeAction = ImeAction.Next,
     onDone: (() -> Unit)? = null,
 ) {
-    val style: TextStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White)
+    val surface = LocalSurface.current
+    val style: TextStyle = MaterialTheme.typography.bodyLarge.copy(color = surface.content)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         textStyle = style,
-        cursorBrush = SolidColor(Color.White),
+        cursorBrush = SolidColor(surface.content),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }, onSearch = { onDone?.invoke() }),
         decorationBox = { inner ->
@@ -206,11 +205,11 @@ internal fun DialogTextField(
                     .fillMaxWidth()
                     .height(48.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .background(surface.control)
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(hint, color = Color.White.copy(alpha = 0.55f), style = style, maxLines = 1)
+                if (value.isEmpty()) Text(hint, color = surface.contentMuted, style = style, maxLines = 1)
                 inner()
             }
         },
@@ -220,12 +219,13 @@ internal fun DialogTextField(
 /** A pill-shaped text button. [primary] fills it white. */
 @Composable
 internal fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, iconRes: Int? = null, primary: Boolean = false, enabled: Boolean = true) {
-    val fg = if (primary) Color(0xFF16161A) else Color.White
+    val surface = LocalSurface.current
+    val fg = if (primary) surface.primaryContent else surface.content
     Row(
         modifier
             .height(44.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (primary) Color.White.copy(alpha = if (enabled) 0.92f else 0.35f) else Color.White.copy(alpha = 0.12f))
+            .background(if (primary) surface.primaryFill.copy(alpha = if (enabled) surface.primaryFill.alpha else 0.35f) else surface.control)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
+import com.psyberition.indexium.data.SurfaceStyle
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -48,6 +50,9 @@ import com.psyberition.indexium.ui.ResetHistoryDialog
 import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
+import com.psyberition.indexium.ui.LocalSurface
+import com.psyberition.indexium.ui.palette
+import com.psyberition.indexium.ui.SurfaceStyleDialog
 import com.psyberition.indexium.ui.HomeItem
 import com.psyberition.indexium.ui.HomeOverlays
 import com.psyberition.indexium.ui.ContactItem
@@ -210,6 +215,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IndexiumTheme {
+                val surfaceStyle by viewModel.surfaceStyle.collectAsState()
+                CompositionLocalProvider(LocalSurface provides surfaceStyle.palette) {
                 val focusManager = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 var page by rememberSaveable { mutableStateOf(Page.Home) }
@@ -288,6 +295,7 @@ class MainActivity : ComponentActivity() {
                             onToggleShortcuts = ::toggleShortcuts,
                             compactSearchBar = compactSearchBar,
                             barHeight = barHeight,
+                            surfaceStyle = surfaceStyle,
                         )
                     }
                     Page.Credits -> {
@@ -298,6 +306,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { page = Page.Settings },
                         )
                     }
+                }
                 }
                 }
             }
@@ -322,6 +331,7 @@ private fun SettingsScreen(
     onToggleShortcuts: () -> Unit,
     compactSearchBar: Boolean,
     barHeight: Dp,
+    surfaceStyle: SurfaceStyle,
 ) {
     val context = LocalContext.current
     val style by viewModel.iconStyle.collectAsState()
@@ -336,9 +346,11 @@ private fun SettingsScreen(
     val gridState = rememberLazyListState()
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar) {
+    val showFavoritesInHistory by viewModel.showFavoritesInHistory.collectAsState()
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, showFavoritesInHistory, surfaceStyle) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
+            showFavoritesInHistory, surfaceStyle,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -364,6 +376,14 @@ private fun SettingsScreen(
             },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.SurfaceStyle -> SurfaceStyleDialog(
+            selected = surfaceStyle,
+            onSelect = {
+                viewModel.setSurfaceStyle(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.ResetHistory -> ResetHistoryDialog(
             onConfirm = {
                 viewModel.clearHistory()
@@ -385,10 +405,12 @@ private fun SettingsScreen(
                 SettingId.DefaultLauncher -> onSetDefault()
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
+                SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)
                 SettingId.CompactSearchBar -> viewModel.setCompactSearchBar(!compactSearchBar)
+                SettingId.ShowFavoritesInHistory -> viewModel.setShowFavoritesInHistory(!showFavoritesInHistory)
                 SettingId.ResetHistory -> dialog = SettingsDialog.ResetHistory
                 SettingId.Contacts -> onToggleContacts()
                 SettingId.Shortcuts -> onToggleShortcuts()

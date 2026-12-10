@@ -5,6 +5,8 @@ import com.psyberition.indexium.ui.bottomUpRows
 import com.psyberition.indexium.ui.cardCorners
 import com.psyberition.indexium.ui.gridCorners
 import com.psyberition.indexium.ui.rowCorners
+import com.psyberition.indexium.ui.SearchBarPart
+import com.psyberition.indexium.ui.searchBarCorners
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -71,5 +73,12 @@ class CardCornersTest {
         assertEquals(big(tr = true, br = true), rowCorners(2, 3))
         assertEquals(big(tl = true, bl = true), rowCorners(0, 2))
         assertEquals(big(tr = true, br = true), rowCorners(1, 2))
+    }
+
+    @Test fun searchPillAndButtonAreOneBlock() {
+        // Pill: left (outer) corners large, right (facing the button) small.
+        assertEquals(big(tl = true, bl = true), searchBarCorners(SearchBarPart.Pill))
+        // Button: right (outer) corners large, left (facing the pill) small.
+        assertEquals(big(tr = true, br = true), searchBarCorners(SearchBarPart.Button))
     }
 }

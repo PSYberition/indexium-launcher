@@ -2,6 +2,8 @@ package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.unit.Dp
 
 /**
@@ -64,9 +66,27 @@ internal fun <T> gridCorners(rows: List<GridRow<T>>, index: Int): RowCorners {
 }
 
 /** The rounded shape for these corners: [large] where flagged, [small] elsewhere. Left and right stay put in right-to-left layouts. */
-fun CardCorners.toShape(large: Dp = CardCornerRadius, small: Dp = CardInnerCornerRadius) = AbsoluteRoundedCornerShape(
+fun CardCorners.toShape(large: Dp = CardCornerRadius, small: Dp = CardInnerCornerRadius): Shape =
+    toCornerShape(CornerSize(large), CornerSize(small))
+
+private fun CardCorners.toCornerShape(large: CornerSize, small: CornerSize): Shape = AbsoluteRoundedCornerShape(
     topLeft = if (topLeft) large else small,
     topRight = if (topRight) large else small,
     bottomRight = if (bottomRight) large else small,
     bottomLeft = if (bottomLeft) large else small,
 )
+
+/** The pill or round button next to the search pill, as one grouped block (see [searchBarCorners]). */
+enum class SearchBarPart { Pill, Button }
+
+/**
+ * The corners of the search pill and its round button, treated as one block like neighbouring grid
+ * cards: the outer corners are large (fully rounded, half the height) and the two corners facing
+ * each other are small ([CardInnerCornerRadius]).
+ */
+fun searchBarCorners(part: SearchBarPart) =
+    cardCorners(above = false, below = false, left = part == SearchBarPart.Button, right = part == SearchBarPart.Pill)
+
+/** The shape of the search pill or its round button, with [searchBarCorners] applied. */
+fun searchBarShape(part: SearchBarPart): Shape =
+    searchBarCorners(part).toCornerShape(CornerSize(percent = 50), CornerSize(CardInnerCornerRadius))

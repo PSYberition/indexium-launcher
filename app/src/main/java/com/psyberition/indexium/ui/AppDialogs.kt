@@ -51,7 +51,7 @@ fun RenameAppDialog(app: AppEntry, onSave: (String) -> Unit, onDismiss: () -> Un
                 Text(
                     "Original name: ${app.originalLabel}",
                     Modifier.padding(horizontal = 8.dp),
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = LocalSurface.current.contentMuted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -105,7 +105,7 @@ fun EditTagsDialog(
                 Text(
                     "No tags yet. Search finds this app by any tag you add.",
                     Modifier.padding(horizontal = 8.dp),
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = LocalSurface.current.contentMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
@@ -129,7 +129,7 @@ fun EditTagsDialog(
                 Text(
                     "Suggestions",
                     Modifier.padding(horizontal = 8.dp),
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = LocalSurface.current.contentMuted,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,20 +153,20 @@ private fun TagChip(tag: String, removable: Boolean, onClick: () -> Unit) {
         Modifier
             .clip(shape)
             .then(
-                if (removable) Modifier.background(Color.White.copy(alpha = 0.16f))
-                else Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape),
+                if (removable) Modifier.background(LocalSurface.current.control)
+                else Modifier.border(1.dp, LocalSurface.current.contentMuted, shape),
             )
             .clickable(onClick = onClick)
             .padding(start = 14.dp, end = if (removable) 8.dp else 14.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tag, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tag, color = LocalSurface.current.content, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (removable) {
             Spacer(Modifier.width(6.dp))
             Image(
                 painter = painterResource(R.drawable.ic_close),
                 contentDescription = "Remove $tag",
-                colorFilter = ColorFilter.tint(Color.White),
+                colorFilter = ColorFilter.tint(LocalSurface.current.content),
                 modifier = Modifier.size(16.dp),
             )
         }

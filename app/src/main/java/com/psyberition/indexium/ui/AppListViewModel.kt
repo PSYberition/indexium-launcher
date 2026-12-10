@@ -1,4 +1,5 @@
 package com.psyberition.indexium.ui
+import com.psyberition.indexium.data.SurfaceStyle
 
 import android.app.Application
 import android.content.Intent
@@ -59,8 +60,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Directory(emptyList(), emptyList(), emptyList(), LinkState()))
 
     /** The history page: recent launches as cards, built off the main thread whenever something changes. */
-    val history: StateFlow<HistoryState> = combine(directory, historyStore.entries, historyStore.loaded) { dir, stored, loaded ->
-        HistoryState(items = dir.history(stored), ready = loaded && dir.apps.isNotEmpty())
+    val history: StateFlow<HistoryState> = combine(
+        directory, historyStore.entries, historyStore.loaded, favoriteStore.entries, repository.showFavoritesInHistory,
+    ) { dir, stored, loaded, favorites, showFavorites ->
+        HistoryState(items = dir.history(stored, favorites, showFavorites), ready = loaded && dir.apps.isNotEmpty())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HistoryState(emptyList(), false))
 
     /** The favorites dock's items in order, built off the main thread whenever something changes. */
@@ -115,6 +118,12 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     val compactSearchBar: StateFlow<Boolean> = repository.compactSearchBar
     fun setCompactSearchBar(on: Boolean) = repository.setCompactSearchBar(on)
+
+    val showFavoritesInHistory: StateFlow<Boolean> = repository.showFavoritesInHistory
+    fun setShowFavoritesInHistory(on: Boolean) = repository.setShowFavoritesInHistory(on)
+
+    val surfaceStyle: StateFlow<SurfaceStyle> = repository.surfaceStyle
+    fun setSurfaceStyle(style: SurfaceStyle) = repository.setSurfaceStyle(style)
 
     /** Empties the launch history. Favorites, tags and custom names are untouched. */
     fun clearHistory() = historyStore.clear()

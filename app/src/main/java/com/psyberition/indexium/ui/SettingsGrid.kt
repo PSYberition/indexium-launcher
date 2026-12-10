@@ -1,4 +1,5 @@
 package com.psyberition.indexium.ui
+import com.psyberition.indexium.data.SurfaceStyle
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -67,6 +68,8 @@ object SettingId {
     const val ResetHistory = "reset_history"
     const val CompactSearchBar = "compact_search_bar"
     const val ColoredCards = "colored_cards"
+    const val ShowFavoritesInHistory = "show_favorites_in_history"
+    const val SurfaceStyle = "surface_style"
     const val About = "about"
 }
 
@@ -89,6 +92,8 @@ fun buildSettingEntries(
     shortcutsEnabled: Boolean = false,
     shortcutsAccess: Boolean = true,
     compactSearchBar: Boolean = false,
+    showFavoritesInHistory: Boolean = false,
+    surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -110,10 +115,22 @@ fun buildSettingEntries(
     ),
     SettingEntry("header_general", "General", SettingKind.Header),
     SettingEntry(
+        SettingId.SurfaceStyle, "Surface style", SettingKind.Choice,
+        subtitle = surfaceStyle.label,
+        keywords = "appearance surface style opacity amoled dark transparent light flashbang search bar settings cards dialogs",
+    ),
+    SettingEntry("header_appearance", "Appearance", SettingKind.Header),
+    SettingEntry(
         SettingId.ResetHistory, "Reset history", SettingKind.Action,
         subtitle = "Clear recent apps, contacts and shortcuts",
         keywords = "history reset clear recent recents",
         iconRes = R.drawable.ic_delete,
+    ),
+    SettingEntry(
+        SettingId.ShowFavoritesInHistory, "Show favorites in history", SettingKind.Toggle,
+        subtitle = "List dock favorites on the History page",
+        keywords = "history favorites dock show include hide exclude",
+        checked = showFavoritesInHistory,
     ),
     SettingEntry("header_history", "History", SettingKind.Header),
     SettingEntry(
@@ -180,7 +197,6 @@ fun filterSettings(all: List<SettingEntry>, query: String): List<SettingEntry> {
 
 private val FullSpan: (SettingEntry) -> Boolean = { it.kind == SettingKind.Header }
 private val GlyphSlot = CardIconSize
-private val SubtitleColor = Color.White.copy(alpha = 0.72f)
 
 /** The settings list: the same bottom-up two-column grid and card layout as the apps page. */
 @Composable
@@ -223,11 +239,14 @@ private fun SectionHeader(title: String) {
 /** A settings card: same shape, padding and outer-glyph mirroring as an app card. */
 @Composable
 private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, corners: CardCorners, onClick: () -> Unit) {
+    val surface = LocalSurface.current
+    val shape = remember(corners) { corners.toShape() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(cardHeight(CardIconSize))
-            .clip(remember(corners) { corners.toShape() })
+            .clip(shape)
+            .surfaceFill(surface, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -247,12 +266,13 @@ private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, corners: Car
 
 @Composable
 private fun SettingText(entry: SettingEntry, align: TextAlign, modifier: Modifier = Modifier) {
+    val surface = LocalSurface.current
     Column(modifier) {
         Text(
             text = entry.title,
             modifier = Modifier.fillMaxWidth(),
-            color = CardTextColor,
-            style = MaterialTheme.typography.bodyLarge.copy(shadow = LabelShadow),
+            color = surface.content,
+            style = MaterialTheme.typography.bodyLarge.copy(shadow = surface.contentShadow),
             textAlign = align,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -261,8 +281,8 @@ private fun SettingText(entry: SettingEntry, align: TextAlign, modifier: Modifie
             Text(
                 text = entry.subtitle,
                 modifier = Modifier.fillMaxWidth(),
-                color = SubtitleColor,
-                style = MaterialTheme.typography.bodySmall.copy(shadow = LabelShadow),
+                color = surface.contentMuted,
+                style = MaterialTheme.typography.bodySmall.copy(shadow = surface.contentShadow),
                 textAlign = align,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -287,15 +307,17 @@ private fun WhiteIcon(res: Int, size: androidx.compose.ui.unit.Dp = 26.dp) {
     Image(
         painter = painterResource(res),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(Color.White),
+        colorFilter = ColorFilter.tint(LocalSurface.current.content),
         modifier = Modifier.size(size),
     )
 }
 
 @Composable
 private fun MiniSwitch(checked: Boolean) {
-    val track by animateColorAsState(if (checked) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.28f))
-    val thumb by animateColorAsState(if (checked) Color(0xFF1B1B20) else Color.White)
+    val surface = LocalSurface.current
+    val track by animateColorAsState(if (checked) surface.content.copy(alpha = 0.92f) else surface.content.copy(alpha = 0.28f))
+    // The on-thumb is the opposite of the content colour, so it stands out on the on-track.
+    val thumb by animateColorAsState(if (checked) (if (surface.light) Color.White else SwitchInk) else surface.content)
     val x by animateDpAsState(if (checked) 18.dp else 0.dp)
     Box(
         Modifier

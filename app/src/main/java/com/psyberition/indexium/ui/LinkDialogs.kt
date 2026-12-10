@@ -128,7 +128,7 @@ fun LinkPickerDialog(
                     is PickEntry.Header -> Text(
                         entry.text,
                         Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = LocalSurface.current.contentMuted,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     PickEntry.Custom -> PickerRow(
@@ -164,8 +164,8 @@ private fun PickerRow(title: String, subtitle: String, onClick: () -> Unit, icon
         androidx.compose.foundation.layout.Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) { icon() }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = LocalSurface.current.content, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = LocalSurface.current.contentMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -225,10 +225,10 @@ fun CustomLinkDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Open with", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
+                    Text("Open with", color = LocalSurface.current.contentMuted, style = MaterialTheme.typography.bodySmall)
                     Text(
                         openWithApp?.label ?: openWith ?: "Any app",
-                        color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = LocalSurface.current.content, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 KeyIcon(openWithApp?.linkKey, vm, 32.dp)

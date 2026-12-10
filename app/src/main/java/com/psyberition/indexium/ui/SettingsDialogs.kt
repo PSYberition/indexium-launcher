@@ -3,7 +3,6 @@ package com.psyberition.indexium.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
@@ -40,15 +39,13 @@ import androidx.core.graphics.drawable.toBitmap
 import com.psyberition.indexium.R
 import com.psyberition.indexium.data.IconPackInfo
 import com.psyberition.indexium.data.IconShape
+import com.psyberition.indexium.data.SurfaceStyle
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, ResetHistory }
+enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
-internal val DialogSurface = Color(0xFF16161A).copy(alpha = 0.88f)
-internal val DialogBorder = Color.White.copy(alpha = 0.12f)
-internal val DialogNoteColor = Color.White.copy(alpha = 0.72f)
 private val DialogOptionIconSize = 32.dp
 
 /** Picks the icon pack. Choosing an option applies it and closes the dialog. */
@@ -91,23 +88,56 @@ fun IconShapeDialog(
     }
 }
 
+/** Picks the surface style. Choosing an option applies it right away and closes the dialog. */
+@Composable
+fun SurfaceStyleDialog(
+    selected: SurfaceStyle,
+    onSelect: (SurfaceStyle) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogFrame(title = "Surface style", onDismiss = onDismiss) {
+        for (style in SurfaceStyle.entries) {
+            DialogOptionRow(style.label, style == selected, { onSelect(style) }) { SurfacePreview(style) }
+        }
+    }
+}
+
+/** Small swatch of a surface style. */
+@Composable
+private fun SurfacePreview(style: SurfaceStyle) {
+    val palette = style.palette
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        Modifier
+            .size(DialogOptionIconSize)
+            .clip(shape)
+            .background(LocalSurface.current.control)
+            .padding(3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .surfaceFill(palette, RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(width = 16.dp, height = 3.dp).clip(CircleShape).background(palette.content.copy(alpha = 0.8f)))
+    }
+}
+
 /** Dark, translucent, rounded dialog that matches the launcher's look. */
 @Composable
 internal fun SettingsDialogFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val surface = LocalSurface.current
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .widthIn(max = 340.dp)
                 .fillMaxWidth()
                 .clip(DialogShape)
-                .background(DialogSurface)
-                .border(1.dp, DialogBorder, DialogShape)
+                .surfaceFill(surface, DialogShape)
                 .padding(vertical = 12.dp),
         ) {
             Text(
                 text = title,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                color = Color.White,
+                color = surface.content,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleLarge,
             )
@@ -135,7 +165,7 @@ internal fun DialogOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .then(if (selected) Modifier.background(Color.White.copy(alpha = 0.10f)) else Modifier)
+            .then(if (selected) Modifier.background(LocalSurface.current.selected) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +175,7 @@ internal fun DialogOptionRow(
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            color = Color.White,
+            color = LocalSurface.current.content,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
@@ -156,7 +186,7 @@ internal fun DialogOptionRow(
             Image(
                 painter = painterResource(R.drawable.ic_check),
                 contentDescription = "Selected",
-                colorFilter = ColorFilter.tint(Color.White),
+                colorFilter = ColorFilter.tint(LocalSurface.current.content),
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -168,7 +198,7 @@ internal fun DialogNote(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        color = DialogNoteColor,
+        color = LocalSurface.current.contentMuted,
         style = MaterialTheme.typography.bodyMedium,
     )
 }
@@ -176,6 +206,7 @@ internal fun DialogNote(text: String) {
 /** Small filled preview of a shape. */
 @Composable
 private fun ShapePreview(shape: IconShape) {
+    val content = LocalSurface.current.content
     Box(Modifier.size(DialogOptionIconSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(DialogOptionIconSize)) {
             val side = size.minDimension * 0.86f
@@ -183,7 +214,7 @@ private fun ShapePreview(shape: IconShape) {
                 .asComposePath()
             val inset = (size.minDimension - side) / 2f
             translate(inset, inset) {
-                drawPath(path, Color.White.copy(alpha = if (shape == IconShape.System) 0.55f else 0.92f))
+                drawPath(path, content.copy(alpha = if (shape == IconShape.System) 0.55f else 0.92f))
             }
         }
     }
@@ -198,7 +229,7 @@ fun ResetHistoryDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             text = "This clears the list of recent apps, contacts and shortcuts on the History page. " +
                 "Your favorites, tags and custom names are kept.",
             modifier = Modifier.padding(horizontal = 24.dp),
-            color = DialogNoteColor,
+            color = LocalSurface.current.contentMuted,
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(

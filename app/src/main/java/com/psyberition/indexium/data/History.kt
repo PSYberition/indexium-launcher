@@ -44,6 +44,24 @@ object History {
     fun visibleKeys(history: List<String>, links: LinkState): List<String> =
         history.map { canonicalKey(it, links) }.distinct()
 
+    /**
+     * The keys the History page lists: [visibleKeys], without the [favorites] unless
+     * [showFavorites]. Favorites are only hidden from display, never dropped from the stored
+     * history, so removing a favorite brings it back where it belongs. Search results are separate
+     * and always include favorites.
+     */
+    fun historyPageKeys(
+        history: List<String>,
+        links: LinkState,
+        favorites: List<String>,
+        showFavorites: Boolean,
+    ): List<String> {
+        val keys = visibleKeys(history, links)
+        if (showFavorites) return keys
+        val dock = favorites.map { canonicalKey(it, links) }.toSet()
+        return keys.filter { it !in dock }
+    }
+
     fun encode(history: List<String>): String = history.joinToString("\n")
 
     fun decode(text: String?, max: Int = MAX_ENTRIES): List<String> =

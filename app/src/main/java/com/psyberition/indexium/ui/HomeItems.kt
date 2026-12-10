@@ -100,7 +100,11 @@ class Directory(
      * their linked contact, and anything that can't be found right now (an uninstalled app, a
      * contact or shortcut source that is switched off) is skipped without being forgotten.
      */
-    fun history(stored: List<String>): List<HomeItem> = itemsFor(History.visibleKeys(stored, links))
+    fun history(
+        stored: List<String>,
+        favorites: List<String> = emptyList(),
+        showFavorites: Boolean = true,
+    ): List<HomeItem> = itemsFor(History.historyPageKeys(stored, links, favorites, showFavorites))
 
     /** The favorites dock: [stored] keys in dock order, resolved like [history]. */
     fun favorites(stored: List<String>): List<HomeItem> = itemsFor(Favorites.normalize(stored, links))

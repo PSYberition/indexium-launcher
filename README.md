@@ -43,6 +43,25 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.6.2: favorites hidden from History, grouped search bar corners, surface styles
+
+- **Favorites in History**: by default, items in the favorites dock are hidden from the History
+  page. They are still recorded, so removing a favorite puts it back where it belongs in history,
+  and search results always include favorites. **Settings > History > Show favorites in history**
+  (off by default) lists them again.
+- **Search bar corners**: the search pill and its round button are one block, like neighbouring
+  grid cards. The outer corners stay fully rounded; the two corners facing each other are small
+  (6dp). Same on every page and in both pill sizes.
+- **Search icon**: the magnifier in the pill is now 24dp, the same as the glyph in the round button
+  (it was 22dp). Padding and spacing are unchanged.
+- **Surface style** (new Settings > Appearance section, dialog picker): **Amoled** (solid black),
+  **Dark** (the previous translucent black at 35%, default), **Transparent** (no fill, faint
+  outline), **Light** (translucent white) and **Flashbang** (solid white). It applies to the search
+  pill and its button, the Settings cards, dialogs and long-press menus, and the contact card.
+  Dialogs were a near-opaque dark (#16161A at 88%) before, so in Dark they are now more
+  see-through. On Light and Flashbang, text and icons turn dark. App, contact and shortcut cards
+  and the dock icons are not affected.
+
 ## 0.6.1: renamed-app search, History settings, larger search bar, Colored cards
 
 - **Renamed apps**: search matches only the custom name, not the original. Add the original as a tag

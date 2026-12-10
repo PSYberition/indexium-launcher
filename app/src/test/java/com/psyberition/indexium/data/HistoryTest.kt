@@ -81,4 +81,26 @@ class HistoryTest {
         assertEquals(emptyList<String>(), History.decode(null))
         assertEquals(listOf("a"), History.decode("a\nb", max = 1))
     }
+
+    @Test fun favoritesAreHiddenFromTheHistoryPageByDefault() {
+        val stored = listOf(mail, discord, alex)
+        assertEquals(listOf(mail, alex), History.historyPageKeys(stored, none, listOf(discord), showFavorites = false))
+    }
+
+    @Test fun showFavoritesKeepsFavoritesInTheHistoryPage() {
+        val stored = listOf(mail, discord, alex)
+        assertEquals(listOf(mail, discord, alex), History.historyPageKeys(stored, none, listOf(discord), showFavorites = true))
+    }
+
+    @Test fun removingAFavoriteBringsItBackToItsPlaceInHistory() {
+        val stored = listOf(mail, discord, alex)
+        // discord is still stored; once it leaves the dock it shows again between mail and alex.
+        assertEquals(listOf(mail, discord, alex), History.historyPageKeys(stored, none, emptyList(), showFavorites = false))
+    }
+
+    @Test fun linkedFavoriteHidesItsContactFromTheHistoryPage() {
+        val links = LinkState().link(alex, alexDm)
+        val stored = listOf(alexDm, mail)
+        assertEquals(listOf(mail), History.historyPageKeys(stored, links, listOf(alex), showFavorites = false))
+    }
 }
