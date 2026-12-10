@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Transparent window that shows the system wallpaper behind the launcher. -->
+    <!--
+      Transparent window that shows the system wallpaper behind the launcher.
+      The parent is a light theme, whose default is dark status bar icons. Pin light icons here
+      so nothing (theme, contrast scrims) flips them to dark over the light pink cards.
+    -->
     <style name="Theme.Indexium" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

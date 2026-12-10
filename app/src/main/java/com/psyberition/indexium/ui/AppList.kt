@@ -9,14 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,13 +27,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.data.AppEntry
 
+private const val GridColumns = 2
+
 /**
- * Scrolling list of apps: one rounded pastel card (icon + label) per app. Designed to be
- * reused later as the app drawer inside a larger home layout.
+ * Scrolling two-column grid of apps, A to Z left to right, row by row. Each app is a rounded
+ * pastel card. Cards in the left column put the icon on the outer (left) edge with the label
+ * after it; cards in the right column are mirrored, with the label right-aligned and the icon
+ * on the outer (right) edge. Designed to be reused later as the app drawer.
  */
 @Composable
 fun AppList(
@@ -43,17 +48,25 @@ fun AppList(
     onAppClick: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    state: LazyListState = rememberLazyListState(),
+    state: LazyGridState = rememberLazyGridState(),
 ) {
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(GridColumns),
         modifier = modifier.fillMaxSize(),
         state = state,
-        contentPadding = contentPadding,
+        contentPadding = PaddingValues(
+            start = CardHorizontalMargin,
+            end = CardHorizontalMargin,
+            top = contentPadding.calculateTopPadding(),
+            bottom = contentPadding.calculateBottomPadding(),
+        ),
+        horizontalArrangement = Arrangement.spacedBy(CardSpacing),
         verticalArrangement = Arrangement.spacedBy(CardSpacing),
     ) {
-        items(apps, key = { it.key }) { entry ->
-            AppRow(
+        itemsIndexed(apps, key = { _, entry -> entry.key }) { index, entry ->
+            AppCard(
                 entry = entry,
+                iconOnRight = index % GridColumns == GridColumns - 1,
                 cachedIcon = cachedIcon,
                 loadIcon = loadIcon,
                 onClick = { onAppClick(entry) },
@@ -63,8 +76,9 @@ fun AppList(
 }
 
 @Composable
-private fun AppRow(
+private fun AppCard(
     entry: AppEntry,
+    iconOnRight: Boolean,
     cachedIcon: (AppEntry) -> Bitmap?,
     loadIcon: suspend (AppEntry) -> Bitmap?,
     onClick: () -> Unit,
@@ -72,24 +86,35 @@ private fun AppRow(
     val shape = RoundedCornerShape(CardCornerRadius)
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CardHorizontalMargin)
             .clip(shape)
             .background(CardColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry, cachedIcon, loadIcon, Modifier.size(44.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = entry.label,
-            color = CardTextColor,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (iconOnRight) {
+            AppLabel(entry.label, TextAlign.End, Modifier.weight(1f))
+            Spacer(Modifier.width(CardIconLabelSpacing))
+            AppIcon(entry, cachedIcon, loadIcon, Modifier.size(CardIconSize))
+        } else {
+            AppIcon(entry, cachedIcon, loadIcon, Modifier.size(CardIconSize))
+            Spacer(Modifier.width(CardIconLabelSpacing))
+            AppLabel(entry.label, TextAlign.Start, Modifier.weight(1f))
+        }
     }
+}
+
+@Composable
+private fun AppLabel(label: String, textAlign: TextAlign, modifier: Modifier = Modifier) {
+    Text(
+        text = label,
+        modifier = modifier,
+        color = CardTextColor,
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = textAlign,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
