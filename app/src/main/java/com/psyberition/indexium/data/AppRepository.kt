@@ -114,6 +114,15 @@ class AppRepository(
         prefs.edit().putString(PREF_SURFACE_STYLE, style.name).apply()
     }
 
+    /** "Default search": key of the search target used when the magnifier finds no result. */
+    private val _defaultSearch = MutableStateFlow(prefs.getString(PREF_DEFAULT_SEARCH, null) ?: WebSearchProvider.Default.key)
+    val defaultSearch: StateFlow<String> = _defaultSearch.asStateFlow()
+
+    fun setDefaultSearch(key: String) {
+        _defaultSearch.value = key
+        prefs.edit().putString(PREF_DEFAULT_SEARCH, key).apply()
+    }
+
     /** Bumped whenever icons must be re-read (pack changed or finished loading). */
     private val _iconEpoch = MutableStateFlow(0)
     val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
@@ -391,6 +400,7 @@ class AppRepository(
         const val PREF_EXCLUDE_FAVORITES = "exclude_favorites"
         const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"
+        const val PREF_DEFAULT_SEARCH = "default_search"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60
     }

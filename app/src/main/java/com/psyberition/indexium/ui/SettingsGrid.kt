@@ -70,6 +70,7 @@ object SettingId {
     const val ColoredCards = "colored_cards"
     const val ExcludeFavorites = "exclude_favorites"
     const val SurfaceStyle = "surface_style"
+    const val DefaultSearch = "default_search"
     const val About = "about"
 }
 
@@ -94,6 +95,7 @@ fun buildSettingEntries(
     compactSearchBar: Boolean = false,
     excludeFavorites: Boolean = true,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
+    defaultSearchLabel: String = "Google",
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -174,6 +176,12 @@ fun buildSettingEntries(
         keywords = "search shortcuts discord dm chats actions link",
         checked = shortcutsEnabled,
     ),
+    SettingEntry(
+        SettingId.DefaultSearch, "Default search", SettingKind.Choice,
+        subtitle = defaultSearchLabel,
+        keywords = "search web default google duckduckgo bing brave youtube wikipedia maps play store provider",
+        iconRes = R.drawable.ic_search,
+    ),
     SettingEntry("header_search", "Search", SettingKind.Header),
     SettingEntry(
         SettingId.About, app.name, SettingKind.About,
@@ -228,7 +236,9 @@ private fun SectionHeader(title: String) {
         text = title,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = CardInnerHorizontalPadding, top = 10.dp, bottom = 2.dp),
+            .padding(horizontal = CardInnerHorizontalPadding)
+            .padding(top = 10.dp, bottom = 2.dp),
+        textAlign = TextAlign.End,
         color = CardTextColor,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,

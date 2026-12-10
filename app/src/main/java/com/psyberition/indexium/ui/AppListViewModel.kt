@@ -24,6 +24,13 @@ import com.psyberition.indexium.data.RenderedIcon
 import com.psyberition.indexium.data.SearchRepository
 import com.psyberition.indexium.data.ShortcutEntry
 import kotlinx.coroutines.Dispatchers
+import com.psyberition.indexium.data.SEARCH_APP_ICON_PREFIX
+import com.psyberition.indexium.data.SearchTarget
+import com.psyberition.indexium.data.WebSearchApp
+import com.psyberition.indexium.data.WebSearchLauncher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -125,6 +132,19 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val surfaceStyle: StateFlow<SurfaceStyle> = repository.surfaceStyle
     fun setSurfaceStyle(style: SurfaceStyle) = repository.setSurfaceStyle(style)
 
+    val defaultSearch: StateFlow<String> = repository.defaultSearch
+    fun setDefaultSearch(key: String) = repository.setDefaultSearch(key)
+
+    private val _webSearchApps = MutableStateFlow<List<WebSearchApp>>(emptyList())
+
+    /** Installed apps that handle a web search, re-read whenever the launcher resumes. */
+    val webSearchApps: StateFlow<List<WebSearchApp>> = _webSearchApps.asStateFlow()
+
+    /** Runs [query] on [target] (a web provider URL or a web-search app). Records nothing in history. */
+    fun runWebSearch(target: SearchTarget, query: String) {
+        if (!WebSearchLauncher.search(getApplication(), target, query)) toast("Couldn't search with ${target.label}")
+    }
+
     /** Empties the launch history. Favorites, tags and custom names are untouched. */
     fun clearHistory() = historyStore.clear()
 
@@ -145,6 +165,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     /** Call when the launcher returns to the front: re-reads shortcuts (the home role may have changed). */
     fun refreshSources() {
         search.refresh()
+        viewModelScope.launch(Dispatchers.IO) { _webSearchApps.value = WebSearchLauncher.installedApps(getApplication()) }
         if (pendingUninstallRefresh) {
             pendingUninstallRefresh = false
             repository.reload()
@@ -242,6 +263,12 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
      * initial), or the app a custom link opens with. Cached, and never on the main thread.
      */
     suspend fun loadIcon(iconKey: String): RenderedIcon? {
+        if (iconKey.startsWith(SEARCH_APP_ICON_PREFIX)) {
+            val pkg = iconKey.removePrefix(SEARCH_APP_ICON_PREFIX)
+            return repository.loadPlain(iconKey) { size ->
+                repository.packageIconDrawable(pkg, android.os.Process.myUserHandle())?.toBitmap(size, size)
+            }
+        }
         val dir = directory.value
         dir.app(iconKey)?.let { return repository.loadIcon(it) }
         dir.shortcut(iconKey)?.let { s ->

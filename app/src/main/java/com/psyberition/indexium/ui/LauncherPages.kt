@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
+import com.psyberition.indexium.data.SearchButtonTap
+import com.psyberition.indexium.data.searchButtonTap
 
 /**
  * The launcher's main screen: recent launches (apps, contacts, shortcuts), most recent at the
@@ -55,6 +57,7 @@ fun HistoryScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var overlay by remember { mutableStateOf<Overlay?>(null) }
+    var searchOptions by remember { mutableStateOf(false) }
 
     val searching = query.isNotBlank()
     val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
@@ -78,8 +81,16 @@ fun HistoryScreen(
     LaunchedEffect(query, resetTick) { gridState.scrollToItem(0) }
 
     val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = if (searching) MenuSource.Grid else MenuSource.History)
+    val runDefaultSearch = rememberRunDefaultSearch(viewModel)
     val dockActions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Dock)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
+    SearchTargetsOverlay(
+        visible = searchOptions,
+        setVisible = { searchOptions = it },
+        query = query,
+        vm = viewModel,
+        onRan = { onQueryChange("") },
+    )
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
@@ -97,17 +108,25 @@ fun HistoryScreen(
             BottomBar(
                 query = query,
                 onQueryChange = onQueryChange,
-                onSearch = { items.firstOrNull()?.let(actions.onClick) },
                 hint = when {
                     contactsOn && shortcutsOn -> "Search everything"
                     contactsOn -> "Search apps and contacts"
                     shortcutsOn -> "Search apps and shortcuts"
                     else -> "Search apps"
                 },
-                buttonIcon = R.drawable.ic_apps,
                 buttonDescription = "App drawer (hold for Settings)",
                 onButton = onOpenDrawer,
                 onButtonLongClick = onOpenSettings,
+                idleIcon = { SplitDrawerSettingsIcon() },
+                onSearch = {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), webSearchWhenEmpty = true)) {
+                        SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
+                        SearchButtonTap.WebSearch -> runDefaultSearch(query) { onQueryChange("") }
+                        SearchButtonTap.Nothing -> Unit
+                    }
+                },
+                onSearchLongClick = { searchOptions = true },
+                searchDescription = "Open top result or search the web (hold for search options)",
             )
         },
     ) { frost, padding ->
@@ -171,6 +190,15 @@ fun AppDrawerScreen(
 
     val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
+    var searchOptions by remember { mutableStateOf(false) }
+    val runDefaultSearch = rememberRunDefaultSearch(viewModel)
+    SearchTargetsOverlay(
+        visible = searchOptions,
+        setVisible = { searchOptions = it },
+        query = query,
+        vm = viewModel,
+        onRan = { query = "" },
+    )
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
@@ -178,11 +206,19 @@ fun AppDrawerScreen(
             BottomBar(
                 query = query,
                 onQueryChange = { query = it },
-                onSearch = { items.firstOrNull()?.let(actions.onClick) },
                 hint = "Search apps",
-                buttonIcon = R.drawable.ic_back,
                 buttonDescription = "Back",
                 onButton = back,
+                idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
+                onSearch = {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), webSearchWhenEmpty = true)) {
+                        SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
+                        SearchButtonTap.WebSearch -> runDefaultSearch(query) { query = "" }
+                        SearchButtonTap.Nothing -> Unit
+                    }
+                },
+                onSearchLongClick = { searchOptions = true },
+                searchDescription = "Open top app or search the web (hold for search options)",
             )
         },
     ) { frost, padding ->

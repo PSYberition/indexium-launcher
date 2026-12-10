@@ -43,6 +43,20 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.0: magnifier search button, split drawer/settings icon, right-aligned menus
+
+- **Round button while typing**: once the search pill has text, the round button turns into a
+  magnifier. Tap opens the top result, or runs a web search with the default provider when nothing
+  matches (History and the drawer). In the settings search it opens the top matching setting.
+  Long-press the magnifier for a right-aligned list of search options, the default first. Whitespace
+  alone doesn't count as typing. The magnifier on the left of the search pill is gone.
+- **Default search** (Settings > Search) picks the provider or app used for web searches: Google
+  (default), DuckDuckGo, Bing, Brave, YouTube, Wikipedia, Google Maps, Play Store, and installed apps
+  that handle a web search (shown with their own icons).
+- **History's round button** shows a circle split diagonally: a small app grid (tap: drawer) and a
+  small cog (hold: Settings).
+- **Right-aligned**: context menu rows and titles, and Settings section headers.
+
 ## 0.6.3: tighter search bar gap, Exclude favorites
 
 - **Search bar gap**: the gap between the search pill and its round button is now 6dp, the same as

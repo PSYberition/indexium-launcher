@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -92,10 +93,11 @@ internal fun LauncherPanel(onDismiss: () -> Unit, content: @Composable ColumnSco
 }
 
 @Composable
-internal fun DialogTitle(text: String, modifier: Modifier = Modifier) {
+internal fun DialogTitle(text: String, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
     Text(
         text = text,
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+        textAlign = if (alignEnd) TextAlign.End else null,
         color = LocalSurface.current.content,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
         maxLines = 2,
@@ -103,9 +105,17 @@ internal fun DialogTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A row of a long-press menu: icon and a label. */
+/**
+ * A row of a long-press menu: label and icon, both on the right edge (right-aligned, icon last).
+ * [leading] replaces the drawable when given (for example an app's own icon).
+ */
 @Composable
-internal fun ActionRow(iconRes: Int, text: String, onClick: () -> Unit) {
+internal fun ActionRow(
+    iconRes: Int?,
+    text: String,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -114,14 +124,26 @@ internal fun ActionRow(iconRes: Int, text: String, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(LocalSurface.current.content),
-            modifier = Modifier.size(24.dp),
+        Text(
+            text,
+            Modifier.weight(1f),
+            color = LocalSurface.current.content,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(16.dp))
-        Text(text, Modifier.weight(1f), color = LocalSurface.current.content, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (leading != null) {
+            leading()
+        } else if (iconRes != null) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(LocalSurface.current.content),
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

@@ -155,7 +155,7 @@ private fun ItemMenuDialog(
     val dismiss = { setOverlay(null) }
     val links = dir.links
     LauncherDialog(dismiss) {
-        DialogTitle(item.label)
+        DialogTitle(item.label, alignEnd = true)
         Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
             if (source == MenuSource.Dock) {
                 val dock = vm.favorites.collectAsState().value

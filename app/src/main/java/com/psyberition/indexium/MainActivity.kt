@@ -38,6 +38,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
 import com.psyberition.indexium.data.SurfaceStyle
+import com.psyberition.indexium.data.SearchButtonTap
+import com.psyberition.indexium.data.searchButtonTap
+import com.psyberition.indexium.ui.DefaultSearchDialog
+import com.psyberition.indexium.ui.RoundButtonGlyph
+import com.psyberition.indexium.ui.SearchTargetsOverlay
+import com.psyberition.indexium.ui.rememberDefaultSearchTarget
+import com.psyberition.indexium.ui.rememberSearchCatalog
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -340,6 +347,9 @@ private fun SettingsScreen(
     val shortcutsAccess by viewModel.shortcutsAccess.collectAsState()
     val iconPack by viewModel.iconPack.collectAsState()
     val iconPackLabel = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } ?: "System icons" }
+    val defaultSearchTarget = rememberDefaultSearchTarget(viewModel)
+    val defaultSearchLabel = defaultSearchTarget.label
+    val searchCatalog = rememberSearchCatalog(viewModel)
 
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -347,14 +357,27 @@ private fun SettingsScreen(
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle) {
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle, defaultSearchLabel) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            excludeFavorites, surfaceStyle,
+            excludeFavorites, surfaceStyle, defaultSearchLabel,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
+    val topSetting = remember(visible, query) {
+        if (query.isBlank()) null else visible.firstOrNull { it.kind != SettingKind.Header }
+    }
 
+    var searchOptions by remember { mutableStateOf(false) }
+    SearchTargetsOverlay(
+        visible = searchOptions,
+        setVisible = { searchOptions = it },
+        query = query,
+        vm = viewModel,
+        onRan = { query = "" },
+    )
+
+    // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
     LaunchedEffect(query) { gridState.scrollToItem(0) }
 
@@ -392,6 +415,16 @@ private fun SettingsScreen(
             },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.DefaultSearch -> DefaultSearchDialog(
+            targets = searchCatalog,
+            vm = viewModel,
+            selectedKey = defaultSearchTarget.key,
+            onSelect = {
+                viewModel.setDefaultSearch(it.key)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
         null -> Unit
     }
 
@@ -406,6 +439,7 @@ private fun SettingsScreen(
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
+                SettingId.DefaultSearch -> dialog = SettingsDialog.DefaultSearch
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)
@@ -425,11 +459,18 @@ private fun SettingsScreen(
             BottomBar(
                 query = query,
                 onQueryChange = { query = it },
-                onSearch = { visible.firstOrNull { it.kind != SettingKind.Header }?.let { handlers.onClick(it.id) } },
+                onSearch = {
+                    when (searchButtonTap(query, hasTopResult = topSetting != null, webSearchWhenEmpty = false)) {
+                        SearchButtonTap.OpenTopResult -> topSetting?.let { handlers.onClick(it.id) }
+                        SearchButtonTap.WebSearch, SearchButtonTap.Nothing -> Unit
+                    }
+                },
                 hint = "Search settings",
-                buttonIcon = R.drawable.ic_back,
                 buttonDescription = "Back",
                 onButton = onBack,
+                idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
+                onSearchLongClick = { searchOptions = true },
+                searchDescription = "Open top setting (hold for search options)",
             )
         },
     ) { frost, padding ->

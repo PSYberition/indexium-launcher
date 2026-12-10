@@ -43,7 +43,7 @@ import com.psyberition.indexium.data.SurfaceStyle
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory }
+enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
