@@ -43,6 +43,18 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.2: named search apps only, choose which search apps are shown
+
+- **No unnamed search apps**: search targets whose label is blank or just their package or component
+  name (for example "com.xxx.yyy") are dropped, and so are apps with no launcher activity.
+- **Search apps** (Settings > Search): a dialog with a toggle per available search app. Only the
+  enabled ones appear in the search apps bar and in the Default search picker.
+- **Conservative defaults**: on first setup only the default browser, the default music app, the
+  Google app, YouTube and the Play Store are on (when they are search apps). Everything else, and
+  any search app installed later, starts off. If the default search app is turned off, the default
+  falls back to the Google app, then the first enabled app. With none enabled, the bar is hidden and
+  the magnifier only opens the top result.
+
 ## 0.7.1: split icon redrawn, app-only search with a search apps bar
 
 - **History's round button**: redrawn after PSY's sketch, with no enclosing circle. A 2x2 grid of

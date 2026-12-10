@@ -85,6 +85,7 @@ fun HistoryScreen(
 
     val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = if (searching) MenuSource.Grid else MenuSource.History)
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
+    val hasDefaultSearchApp = rememberDefaultSearchApp(viewModel) != null
     val dockActions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Dock)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
@@ -130,7 +131,7 @@ fun HistoryScreen(
                 onButtonLongClick = onOpenSettings,
                 idleIcon = { SplitDrawerSettingsIcon() },
                 onSearch = {
-                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = true)) {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {
                         SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
                         SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { onQueryChange("") }
                         SearchButtonTap.Nothing -> Unit
@@ -202,6 +203,7 @@ fun AppDrawerScreen(
     val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
+    val hasDefaultSearchApp = rememberDefaultSearchApp(viewModel) != null
     // The search apps bar, in the same spot above the pill as History's dock.
     val searchApps = rememberSearchAppsBar(viewModel)
     val showSearchApps = query.isNotBlank() && searchApps.isNotEmpty()
@@ -234,7 +236,7 @@ fun AppDrawerScreen(
                 onButton = back,
                 idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
                 onSearch = {
-                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = true)) {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {
                         SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
                         SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { query = "" }
                         SearchButtonTap.Nothing -> Unit

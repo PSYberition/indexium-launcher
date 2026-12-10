@@ -57,11 +57,13 @@ object SearchApps {
 
     /**
      * Merges search apps found from different sources into one entry per package (the first source
-     * wins), drops Indexium itself, and sorts them: the Google app first, then by label.
+     * wins), drops Indexium itself and targets without a real name (see [hasRealName]), and sorts
+     * them: the Google app first, then by label.
      */
     fun merge(found: List<SearchApp>, ownPackage: String): List<SearchApp> =
         found.asSequence()
             .filter { it.packageName != ownPackage }
+            .filter { hasRealName(it.label, it.packageName) }
             .distinctBy { it.packageName }
             .sortedWith(compareBy<SearchApp> { it.packageName != GOOGLE_APP_PACKAGE }.thenBy { it.label.lowercase() })
             .toList()
@@ -81,6 +83,47 @@ object SearchApps {
         apps.firstOrNull { it.key == wanted }?.let { return it }
         return apps.firstOrNull { it.packageName == GOOGLE_APP_PACKAGE } ?: apps.first()
     }
+
+    /**
+     * True when [label] is a real app name. Blank labels and labels that are just the package or
+     * component name (for example "com.example.app" or "com.example.app/.SearchActivity") are not.
+     */
+    fun hasRealName(label: String?, packageName: String, className: String? = null): Boolean {
+        val t = label?.trim().orEmpty()
+        if (t.isEmpty()) return false
+        val names = listOfNotNull(packageName, className, className?.let { "$packageName/$it" })
+        if (names.any { t.equals(it, ignoreCase = true) }) return false
+        // Dotted with no spaces and sharing the package's start ("com.example.other"): a package id.
+        if ('.' in t && t.none { it.isWhitespace() }) {
+            val lower = t.lowercase()
+            val pkg = packageName.lowercase()
+            if (lower.startsWith("$pkg.") || pkg.startsWith("$lower.")) return false
+        }
+        return true
+    }
+
+    /**
+     * The first of [candidates] that is a real name (try the activity label, then the application
+     * label), or null when none is.
+     */
+    fun realName(packageName: String, className: String?, vararg candidates: String?): String? =
+        candidates.firstOrNull { hasRealName(it, packageName, className) }?.trim()
+
+    const val YOUTUBE_PACKAGE = "com.google.android.youtube"
+    const val PLAY_STORE_PACKAGE = "com.android.vending"
+
+    /**
+     * The search apps enabled on first setup, among [available] (packages of the search targets):
+     * the default browser, the default music app, the Google app, YouTube and the Play Store.
+     */
+    fun defaultEnabled(available: Collection<String>, defaultBrowser: String?, defaultMusic: String?): Set<String> {
+        val roles = setOfNotNull(defaultBrowser, defaultMusic, GOOGLE_APP_PACKAGE, YOUTUBE_PACKAGE, PLAY_STORE_PACKAGE)
+        return available.filter { it in roles }.toSet()
+    }
+
+    /** [apps] whose package is in the enabled set [enabled] (same order). */
+    fun enabledOnly(apps: List<SearchApp>, enabled: Set<String>): List<SearchApp> =
+        apps.filter { it.packageName in enabled }
 
     /** [apps] with the default app moved to the front (the search apps bar order). */
     fun defaultFirst(apps: List<SearchApp>, default: SearchApp?): List<SearchApp> {
@@ -146,18 +189,45 @@ object SearchAppLauncher {
             for (ri in results) {
                 val info = ri.activityInfo ?: continue
                 if (!info.exported) continue
-                val label = appLabel(pm, info.packageName) ?: continue
+                if (!isLaunchable(pm, info.packageName)) continue
+                val label = SearchApps.realName(
+                    info.packageName, info.name,
+                    runCatching { ri.loadLabel(pm)?.toString() }.getOrNull(),
+                    appLabel(pm, info.packageName),
+                ) ?: continue
                 found += SearchApp(info.packageName, label, SearchLaunch.IntentAction(action, info.name))
             }
         }
         for (known in KnownSearchApp.entries) {
             if (!isInstalled(pm, known.packageName)) continue
-            val label = appLabel(pm, known.packageName) ?: continue
+            if (!isLaunchable(pm, known.packageName)) continue
+            val label = SearchApps.realName(known.packageName, null, appLabel(pm, known.packageName)) ?: continue
             // An empty class name means "target the package" (YouTube: ACTION_SEARCH to the app).
             found += SearchApp(known.packageName, label, known.launch)
         }
         return SearchApps.merge(found, context.packageName)
     }
+
+    /** True if [pkg] has a launcher activity (it shows up in the app drawer). */
+    private fun isLaunchable(pm: PackageManager, pkg: String): Boolean =
+        runCatching { pm.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false)
+
+    /**
+     * The user's default browser package: the app that handles ACTION_VIEW https as the default, or
+     * null when there is none (the system chooser, package "android", doesn't count).
+     */
+    fun defaultBrowserPackage(context: Context): String? =
+        resolveDefault(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE))
+
+    /** The user's default music app package (MAIN with the APP_MUSIC selector), or null. */
+    fun defaultMusicPackage(context: Context): String? =
+        resolveDefault(context, Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+
+    private fun resolveDefault(context: Context, intent: Intent): String? =
+        runCatching {
+            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.takeIf { it != "android" }
+        }.getOrNull()
 
     private fun appLabel(pm: PackageManager, pkg: String): String? =
         runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()

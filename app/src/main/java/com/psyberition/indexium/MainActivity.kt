@@ -44,6 +44,9 @@ import com.psyberition.indexium.ui.DefaultSearchDialog
 import com.psyberition.indexium.ui.RoundButtonGlyph
 import com.psyberition.indexium.ui.rememberDefaultSearchApp
 import com.psyberition.indexium.ui.rememberSearchApps
+import com.psyberition.indexium.ui.rememberEnabledSearchApps
+import com.psyberition.indexium.ui.rememberEnabledSearchAppList
+import com.psyberition.indexium.ui.SearchAppsDialog
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -350,6 +353,9 @@ private fun SettingsScreen(
     val defaultSearchTarget = rememberDefaultSearchApp(viewModel)
     val defaultSearchLabel = defaultSearchTarget?.label ?: "None"
     val searchCatalog = rememberSearchApps(viewModel)
+    val enabledSearchApps = rememberEnabledSearchApps(viewModel)
+    val enabledSearchAppList = rememberEnabledSearchAppList(viewModel)
+    val searchAppsSummary = "${enabledSearchAppList.size} of ${searchCatalog.size} shown"
 
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -357,10 +363,10 @@ private fun SettingsScreen(
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle, defaultSearchLabel) {
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            excludeFavorites, surfaceStyle, defaultSearchLabel,
+            excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -408,13 +414,20 @@ private fun SettingsScreen(
             onDismiss = { dialog = null },
         )
         SettingsDialog.DefaultSearch -> DefaultSearchDialog(
-            apps = searchCatalog,
+            apps = enabledSearchAppList,
             vm = viewModel,
             selectedKey = defaultSearchTarget?.key,
             onSelect = {
                 viewModel.setDefaultSearch(it.key)
                 dialog = null
             },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.SearchApps -> SearchAppsDialog(
+            apps = searchCatalog,
+            enabled = enabledSearchApps,
+            vm = viewModel,
+            onToggle = { app, on -> viewModel.setSearchAppEnabled(app.packageName, on) },
             onDismiss = { dialog = null },
         )
         null -> Unit
@@ -432,6 +445,7 @@ private fun SettingsScreen(
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
                 SettingId.DefaultSearch -> dialog = SettingsDialog.DefaultSearch
+                SettingId.SearchApps -> dialog = SettingsDialog.SearchApps
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)

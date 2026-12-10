@@ -1,7 +1,9 @@
 package com.psyberition.indexium.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchAppsTest {
@@ -80,5 +82,69 @@ class SearchAppsTest {
             assertEquals(SearchButtonTap.Nothing, searchButtonTap(blank, hasTopResult = true, searchAppWhenEmpty = true))
             assertEquals(SearchButtonTap.Nothing, searchButtonTap(blank, hasTopResult = false, searchAppWhenEmpty = true))
         }
+    }
+
+    @Test fun labelsThatAreBlankOrLookLikePackageNamesAreNotRealNames() {
+        val pkg = "com.example.app"
+        assertFalse(SearchApps.hasRealName(null, pkg))
+        assertFalse(SearchApps.hasRealName("   ", pkg))
+        assertFalse(SearchApps.hasRealName("com.example.app", pkg))
+        assertFalse(SearchApps.hasRealName("COM.EXAMPLE.APP", pkg))
+        assertFalse(SearchApps.hasRealName("com.example.app/.SearchActivity", pkg, ".SearchActivity"))
+        assertFalse(SearchApps.hasRealName("com.example.app.SearchActivity", pkg, "com.example.app.SearchActivity"))
+        assertFalse(SearchApps.hasRealName("com.example", pkg))
+        assertTrue(SearchApps.hasRealName("Example", pkg))
+        assertTrue(SearchApps.hasRealName("Booking.com", "com.booking"))
+    }
+
+    @Test fun realNameFallsBackFromTheActivityLabelToTheApplicationLabel() {
+        val pkg = "com.example.app"
+        assertEquals("Example", SearchApps.realName(pkg, ".Search", "Example", "Other"))
+        assertEquals("Example", SearchApps.realName(pkg, ".Search", "com.example.app", "Example"))
+        assertNull(SearchApps.realName(pkg, ".Search", "com.example.app", null))
+    }
+
+    @Test fun mergeDropsTargetsWithoutARealName() {
+        val merged = SearchApps.merge(
+            listOf(google, app("com.foo.bar", "com.foo.bar"), app("org.baz.qux", "")),
+            ownPackage = "com.psyberition.indexium",
+        )
+        assertEquals(listOf("Google"), merged.map { it.label })
+    }
+
+    @Test fun firstSetupEnablesOnlyTheDefaultRolesThatAreAvailable() {
+        val available = listOf(
+            SearchApps.GOOGLE_APP_PACKAGE, SearchApps.YOUTUBE_PACKAGE, SearchApps.PLAY_STORE_PACKAGE,
+            "org.mozilla.firefox", "com.spotify.music", "com.google.android.apps.maps",
+        )
+        assertEquals(
+            setOf(
+                "org.mozilla.firefox", "com.spotify.music", SearchApps.GOOGLE_APP_PACKAGE,
+                SearchApps.YOUTUBE_PACKAGE, SearchApps.PLAY_STORE_PACKAGE,
+            ),
+            SearchApps.defaultEnabled(available, defaultBrowser = "org.mozilla.firefox", defaultMusic = "com.spotify.music"),
+        )
+        // No default browser or music app, and no Google app: YouTube and Play Store only.
+        assertEquals(
+            setOf(SearchApps.YOUTUBE_PACKAGE, SearchApps.PLAY_STORE_PACKAGE),
+            SearchApps.defaultEnabled(available - SearchApps.GOOGLE_APP_PACKAGE, defaultBrowser = null, defaultMusic = null),
+        )
+        // A default browser that isn't a search target isn't added.
+        assertFalse("com.other.browser" in SearchApps.defaultEnabled(available, "com.other.browser", null))
+    }
+
+    @Test fun newlyInstalledSearchAppsStayOff() {
+        val stored = SearchApps.defaultEnabled(listOf(SearchApps.YOUTUBE_PACKAGE), null, null)
+        val later = listOf(youtube, spotify, maps)
+        assertEquals(listOf(youtube), SearchApps.enabledOnly(later, stored))
+    }
+
+    @Test fun disablingTheDefaultFallsBackToGoogleThenTheFirstEnabledApp() {
+        val enabled = setOf(SearchApps.GOOGLE_APP_PACKAGE, "com.google.android.apps.maps")
+        val shown = SearchApps.enabledOnly(listOf(google, maps, spotify), enabled)
+        assertEquals(google, SearchApps.defaultApp(shown, "app:com.spotify.music"))
+        val noGoogle = SearchApps.enabledOnly(listOf(google, maps, spotify), setOf("com.google.android.apps.maps"))
+        assertEquals(maps, SearchApps.defaultApp(noGoogle, "app:com.spotify.music"))
+        assertNull(SearchApps.defaultApp(SearchApps.enabledOnly(listOf(google, maps), emptySet()), null))
     }
 }

@@ -44,6 +44,15 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="spotify" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MUSIC" />
+        </intent>
         <package android:name="com.android.vending" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.google.android.youtube" />

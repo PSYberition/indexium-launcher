@@ -39,17 +39,32 @@ fun DefaultSearchDialog(
     }
 }
 
-/** Installed search apps in a fixed order (Google app first, then by label), for the picker. */
+/** Every available search app (Google app first, then by label), for the "Search apps" toggles. */
 @Composable
 fun rememberSearchApps(vm: AppListViewModel): List<SearchApp> {
     val apps by vm.searchApps.collectAsState()
     return apps
 }
 
+/** The enabled packages, or empty while the first-setup defaults aren't stored yet. */
+@Composable
+fun rememberEnabledSearchApps(vm: AppListViewModel): Set<String> {
+    val enabled by vm.enabledSearchApps.collectAsState()
+    return enabled ?: emptySet()
+}
+
+/** The enabled search apps only (Google app first, then by label), for the default picker. */
+@Composable
+fun rememberEnabledSearchAppList(vm: AppListViewModel): List<SearchApp> {
+    val apps = rememberSearchApps(vm)
+    val enabled = rememberEnabledSearchApps(vm)
+    return remember(apps, enabled) { SearchApps.enabledOnly(apps, enabled) }
+}
+
 /** Installed search apps with the default first, for the search apps bar. */
 @Composable
 fun rememberSearchAppsBar(vm: AppListViewModel): List<SearchApp> {
-    val apps by vm.searchApps.collectAsState()
+    val apps = rememberEnabledSearchAppList(vm)
     val default = rememberDefaultSearchApp(vm)
     return remember(apps, default) { SearchApps.defaultFirst(apps, default) }
 }
@@ -58,7 +73,7 @@ fun rememberSearchAppsBar(vm: AppListViewModel): List<SearchApp> {
 @Composable
 fun rememberDefaultSearchApp(vm: AppListViewModel): SearchApp? {
     val key by vm.defaultSearch.collectAsState()
-    val apps by vm.searchApps.collectAsState()
+    val apps = rememberEnabledSearchAppList(vm)
     return remember(key, apps) { SearchApps.defaultApp(apps, key) }
 }
 
@@ -71,6 +86,32 @@ fun rememberRunDefaultSearch(vm: AppListViewModel): (query: String, onRan: () ->
             if (query.isNotBlank() && app != null) {
                 vm.runAppSearch(app, query)
                 onRan()
+            }
+        }
+    }
+}
+
+/** Settings > Search > "Search apps": a toggle per available search app (on = shown in the bar). */
+@Composable
+fun SearchAppsDialog(
+    apps: List<SearchApp>,
+    enabled: Set<String>,
+    vm: AppListViewModel,
+    onToggle: (SearchApp, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogFrame(title = "Search apps", onDismiss = onDismiss) {
+        if (apps.isEmpty()) {
+            DialogOptionRow("No search apps found", false, onDismiss) {}
+        } else {
+            DialogNote("Choose which apps the search apps bar and the default search offer.")
+        }
+        for (app in apps) {
+            val on = app.packageName in enabled
+            DialogOptionRow(app.label, false, { onToggle(app, !on) }, trailing = { MiniSwitch(on) }) {
+                Box(Modifier.size(28.dp)) {
+                    KeyIcon(app.iconKey(), vm, 28.dp, fallbackRes = R.drawable.ic_search)
+                }
             }
         }
     }

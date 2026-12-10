@@ -71,6 +71,7 @@ object SettingId {
     const val ExcludeFavorites = "exclude_favorites"
     const val SurfaceStyle = "surface_style"
     const val DefaultSearch = "default_search"
+    const val SearchApps = "search_apps"
     const val About = "about"
 }
 
@@ -96,6 +97,7 @@ fun buildSettingEntries(
     excludeFavorites: Boolean = true,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
     defaultSearchLabel: String = "Google",
+    searchAppsSummary: String = "",
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -181,6 +183,12 @@ fun buildSettingEntries(
         subtitle = defaultSearchLabel,
         keywords = "search web default google duckduckgo bing brave youtube wikipedia maps play store provider",
         iconRes = R.drawable.ic_search,
+    ),
+    SettingEntry(
+        SettingId.SearchApps, "Search apps", SettingKind.Choice,
+        subtitle = searchAppsSummary,
+        keywords = "search apps bar choose enabled shown browser music google youtube play store",
+        iconRes = R.drawable.ic_apps,
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
     SettingEntry(
@@ -323,7 +331,7 @@ private fun WhiteIcon(res: Int, size: androidx.compose.ui.unit.Dp = 26.dp) {
 }
 
 @Composable
-private fun MiniSwitch(checked: Boolean) {
+internal fun MiniSwitch(checked: Boolean) {
     val surface = LocalSurface.current
     val track by animateColorAsState(if (checked) surface.content.copy(alpha = 0.92f) else surface.content.copy(alpha = 0.28f))
     // The on-thumb is the opposite of the content colour, so it stands out on the on-track.

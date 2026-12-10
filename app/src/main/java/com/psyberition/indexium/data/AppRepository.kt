@@ -123,6 +123,31 @@ class AppRepository(
         prefs.edit().putString(PREF_DEFAULT_SEARCH, key).apply()
     }
 
+    /**
+     * Search apps the user shows (packages). Null until first setup, when the default roles
+     * (default browser, default music app, Google app, YouTube, Play Store) are stored.
+     */
+    private val _enabledSearchApps = MutableStateFlow<Set<String>?>(
+        if (prefs.contains(PREF_ENABLED_SEARCH_APPS)) prefs.getStringSet(PREF_ENABLED_SEARCH_APPS, emptySet())!!.toSet() else null,
+    )
+    val enabledSearchApps: StateFlow<Set<String>?> = _enabledSearchApps.asStateFlow()
+
+    /** Stores the first-setup defaults once; later calls do nothing. */
+    fun initEnabledSearchApps(defaults: Set<String>) {
+        if (_enabledSearchApps.value != null) return
+        saveEnabledSearchApps(defaults)
+    }
+
+    fun setSearchAppEnabled(packageName: String, enabled: Boolean) {
+        val current = _enabledSearchApps.value ?: emptySet()
+        saveEnabledSearchApps(if (enabled) current + packageName else current - packageName)
+    }
+
+    private fun saveEnabledSearchApps(set: Set<String>) {
+        _enabledSearchApps.value = set
+        prefs.edit().putStringSet(PREF_ENABLED_SEARCH_APPS, set).apply()
+    }
+
     /** Bumped whenever icons must be re-read (pack changed or finished loading). */
     private val _iconEpoch = MutableStateFlow(0)
     val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
@@ -406,6 +431,7 @@ class AppRepository(
         const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"
         const val PREF_DEFAULT_SEARCH = "default_search"
+        const val PREF_ENABLED_SEARCH_APPS = "search_apps_enabled"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60
     }

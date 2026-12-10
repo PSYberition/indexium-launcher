@@ -43,7 +43,7 @@ import com.psyberition.indexium.data.SurfaceStyle
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch }
+enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch, SearchApps }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
@@ -158,6 +158,7 @@ internal fun DialogOptionRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
     leading: @Composable () -> Unit,
 ) {
     val rowShape = RoundedCornerShape(CardCornerRadius)
@@ -182,7 +183,9 @@ internal fun DialogOptionRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (selected) {
+        if (trailing != null) {
+            trailing()
+        } else if (selected) {
             Image(
                 painter = painterResource(R.drawable.ic_check),
                 contentDescription = "Selected",

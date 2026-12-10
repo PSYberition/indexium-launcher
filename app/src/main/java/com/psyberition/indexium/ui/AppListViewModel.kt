@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import com.psyberition.indexium.data.SEARCH_APP_ICON_PREFIX
 import com.psyberition.indexium.data.SearchApp
 import com.psyberition.indexium.data.SearchAppLauncher
+import com.psyberition.indexium.data.SearchApps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -134,6 +135,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val defaultSearch: StateFlow<String?> = repository.defaultSearch
     fun setDefaultSearch(key: String) = repository.setDefaultSearch(key)
 
+    /** Search apps the user shows (packages); null until the first-setup defaults are stored. */
+    val enabledSearchApps: StateFlow<Set<String>?> = repository.enabledSearchApps
+    fun setSearchAppEnabled(packageName: String, enabled: Boolean) = repository.setSearchAppEnabled(packageName, enabled)
+
     private val _searchApps = MutableStateFlow<List<SearchApp>>(emptyList())
 
     /** Installed apps that can run a text search, re-read whenever the launcher resumes. */
@@ -164,7 +169,21 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     /** Call when the launcher returns to the front: re-reads shortcuts (the home role may have changed). */
     fun refreshSources() {
         search.refresh()
-        viewModelScope.launch(Dispatchers.IO) { _searchApps.value = SearchAppLauncher.installedApps(getApplication()) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val apps = SearchAppLauncher.installedApps(getApplication())
+            // First setup: enable only the default roles (an empty scan waits for the next one).
+            if (apps.isNotEmpty() && repository.enabledSearchApps.value == null) {
+                val context = getApplication<Application>()
+                repository.initEnabledSearchApps(
+                    SearchApps.defaultEnabled(
+                        apps.map { it.packageName },
+                        SearchAppLauncher.defaultBrowserPackage(context),
+                        SearchAppLauncher.defaultMusicPackage(context),
+                    ),
+                )
+            }
+            _searchApps.value = apps
+        }
         if (pendingUninstallRefresh) {
             pendingUninstallRefresh = false
             repository.reload()
