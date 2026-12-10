@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
  *
  * [itemContent] gets whether the item is in the right column, so cards can mirror: the outer-icon
  * rule is that left-column cards put the icon on the left and right-column cards on the right.
+ * It also gets the [CardCorners] of its card, worked out from its neighbours (see [gridCorners]):
+ * only the outer corners of a block of cards are large. Headers split the cards into blocks.
  * It should fill the width it is given and set its own fixed height.
  */
 @Composable
@@ -45,7 +47,7 @@ fun <T : Any> BottomUpGrid(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
     fullSpan: (T) -> Boolean = { false },
-    itemContent: @Composable (item: T, iconOnRight: Boolean) -> Unit,
+    itemContent: @Composable (item: T, iconOnRight: Boolean, corners: CardCorners) -> Unit,
 ) {
     val rows = remember(items, fullSpan) { bottomUpRows(items, fullSpan) }
     LazyColumn(
@@ -67,14 +69,18 @@ fun <T : Any> BottomUpGrid(
             key = { rows[it].key(key) },
             contentType = { rows[it].type },
         ) { index ->
+            // Corners follow the neighbours, so they change as soon as the rows do (search, history).
+            val corners = gridCorners(rows, index)
             when (val row = rows[index]) {
-                is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false) }
+                is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, CardCorners.All) }
                 is GridRow.Pair<T> -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CardSpacing),
                 ) {
-                    Box(Modifier.weight(1f)) { row.left?.let { itemContent(it, false) } }
-                    Box(Modifier.weight(1f)) { itemContent(row.right, true) }
+                    Box(Modifier.weight(1f)) {
+                        row.left?.let { itemContent(it, false, corners.left ?: CardCorners.All) }
+                    }
+                    Box(Modifier.weight(1f)) { itemContent(row.right, true, corners.right) }
                 }
             }
         }

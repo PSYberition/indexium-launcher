@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +76,7 @@ class ResultActions(
  * laid out bottom-up and right to left by [BottomUpGrid] (item 1, the A, is bottom-right).
  *
  * Each result is a transparent rounded card (no fill; press ripple is clipped to the rounded shape).
+ * The corners are adaptive: cards form one block, so only the block's outer corners are large.
  * Outer-icon rule by column, regardless of order: left-column cards put the icon on the outer
  * (left) edge with the label after it; right-column cards are mirrored, with the label
  * right-aligned and the icon on the outer (right) edge. Titles take up to [CardTitleMaxLines] lines
@@ -98,8 +99,8 @@ fun ResultList(
         modifier = modifier,
         contentPadding = contentPadding,
         state = state,
-    ) { item, iconOnRight ->
-        ResultCard(item, iconOnRight, iconSize, height, actions, iconEpoch)
+    ) { item, iconOnRight, corners ->
+        ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch)
     }
 }
 
@@ -108,6 +109,7 @@ fun ResultList(
 private fun ResultCard(
     item: HomeItem,
     iconOnRight: Boolean,
+    corners: CardCorners,
     iconSize: Dp,
     height: Dp,
     actions: ResultActions,
@@ -122,7 +124,9 @@ private fun ResultCard(
         else -> Color.White
     }
     val haptics = LocalHapticFeedback.current
-    val shape = RoundedCornerShape(CardCornerRadius)
+    // Large corners only on the outer corners of the block of cards (see [cardCorners]); the card fill
+    // and the press highlight both follow this shape.
+    val shape = remember(corners) { corners.toShape() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -175,7 +179,7 @@ private fun CardLabel(
 }
 
 @Composable
-private fun rememberRenderedIcon(
+internal fun rememberRenderedIcon(
     iconKey: String,
     actions: ResultActions,
     iconEpoch: Int,
@@ -190,7 +194,7 @@ private fun rememberRenderedIcon(
 
 /** The picture of a card, with the corner badge for shortcuts (their app) and linked contacts (a link). */
 @Composable
-private fun ItemIcon(
+internal fun ItemIcon(
     item: HomeItem,
     icon: RenderedIcon?,
     size: Dp,

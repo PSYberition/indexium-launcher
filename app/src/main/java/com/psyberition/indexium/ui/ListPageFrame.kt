@@ -1,6 +1,9 @@
 package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Shared frame of the apps and settings pages: a bottom-anchored grid under the top and bottom
@@ -23,10 +28,15 @@ import androidx.compose.ui.Modifier
  * sits before the first (bottom) row and keeps it above the search pill; the top padding is at
  * the far end of the list, which scrolls under the top frost. The frost is drawn by the grid
  * itself (a blurred copy of its own content).
+ *
+ * The optional [dock] (of height [dockHeight]) sits directly above the search pill on the same
+ * layer, outside the blurred grid, so it stays crisp; the grid's bottom padding clears it.
  */
 @Composable
 fun ListPageFrame(
     bottomBar: @Composable () -> Unit,
+    dockHeight: Dp = 0.dp,
+    dock: (@Composable () -> Unit)? = null,
     grid: @Composable (frost: Modifier, contentPadding: PaddingValues) -> Unit,
 ) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -34,7 +44,8 @@ fun ListPageFrame(
         .asPaddingValues().calculateBottomPadding()
 
     // From the screen bottom to the top of the search pill.
-    val searchAreaBottom = bottomInset + SearchBarBottomMargin + SearchBarHeight + CardSpacing * 2
+    val dockSpace = if (dock != null && dockHeight > 0.dp) dockHeight + DockGap else 0.dp
+    val searchAreaBottom = bottomInset + SearchBarBottomMargin + SearchBarHeight + dockSpace + CardSpacing * 2
 
     Box(Modifier.fillMaxSize()) {
         grid(
@@ -47,15 +58,17 @@ fun ListPageFrame(
                 bottom = searchAreaBottom,
             ),
         )
-        Box(
+        Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(
-                    start = SearchBarSideMargin,
-                    end = SearchBarSideMargin,
-                    bottom = bottomInset + SearchBarBottomMargin,
-                ),
-        ) { bottomBar() }
+                .padding(bottom = bottomInset + SearchBarBottomMargin),
+        ) {
+            if (dockSpace > 0.dp) {
+                dock?.invoke()
+                Spacer(Modifier.height(DockGap))
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin)) { bottomBar() }
+        }
     }
 }

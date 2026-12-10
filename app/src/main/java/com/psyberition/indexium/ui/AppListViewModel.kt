@@ -11,6 +11,9 @@ import com.psyberition.indexium.data.AppEntry
 import com.psyberition.indexium.data.AppRepository
 import com.psyberition.indexium.data.ContactDetails
 import com.psyberition.indexium.data.ContactEntry
+import com.psyberition.indexium.data.Favorites
+import com.psyberition.indexium.data.FavoritesStore
+import com.psyberition.indexium.data.History
 import com.psyberition.indexium.data.HistoryStore
 import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.data.IconStyle
@@ -36,6 +39,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     private val search = SearchRepository(application, viewModelScope, repository.apps)
 
     private val historyStore = HistoryStore(application, viewModelScope)
+    private val favoriteStore = FavoritesStore(application)
 
     val apps: StateFlow<List<AppEntry>> = repository.apps
 
@@ -58,6 +62,51 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val history: StateFlow<HistoryState> = combine(directory, historyStore.entries, historyStore.loaded) { dir, stored, loaded ->
         HistoryState(items = dir.history(stored), ready = loaded && dir.apps.isNotEmpty())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HistoryState(emptyList(), false))
+
+    /** The favorites dock's items in order, built off the main thread whenever something changes. */
+    val favorites: StateFlow<List<HomeItem>> = combine(directory, favoriteStore.entries) { dir, stored ->
+        dir.favorites(stored)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** How many favorites the dock holds on this screen at the current icon size. */
+    fun favoriteCapacity(): Int = Favorites.capacity(
+        widthDp = getApplication<Application>().resources.configuration.screenWidthDp.toFloat(),
+        iconDp = (if (iconStyle.value.large) CardIconSizeLarge else CardIconSize).value,
+    )
+
+    /** Whether [item] is in the dock (a linked item counts as its contact). */
+    fun isFavorite(item: HomeItem, stored: List<String>): Boolean =
+        History.canonicalKey(item.historyKey, directory.value.links) in Favorites.normalize(stored, directory.value.links)
+
+    val favoriteKeys: StateFlow<List<String>> = favoriteStore.entries
+
+    fun addFavorite(item: HomeItem) {
+        val capacity = favoriteCapacity()
+        if (favorites.value.size >= capacity) {
+            toast("Favorites are full ($capacity). Remove one first.")
+            return
+        }
+        favoriteStore.change { Favorites.add(it, item.historyKey, directory.value.links) }
+    }
+
+    fun removeFavorite(item: HomeItem) =
+        favoriteStore.change { Favorites.remove(it, item.historyKey, directory.value.links) }
+
+    /** Moves [item] one place left ([delta] -1) or right (+1) in the dock. */
+    fun moveFavorite(item: HomeItem, delta: Int) {
+        val links = directory.value.links
+        val visible = favorites.value.map { History.canonicalKey(it.historyKey, links) }
+        val from = visible.indexOf(History.canonicalKey(item.historyKey, links))
+        val to = from + delta
+        if (from < 0 || to !in visible.indices) return
+        favoriteStore.change { Favorites.swap(Favorites.normalize(it, links), visible[from], visible[to]) }
+    }
+
+    /** Gives [entry] a custom name, or goes back to its own name if [name] is blank or the original. */
+    fun renameApp(entry: AppEntry, name: String) = repository.setAppName(entry, name)
+
+    /** Replaces the user's tags on [entry]. */
+    fun setAppTags(entry: AppEntry, tags: List<String>) = repository.setAppTags(entry, tags)
 
     fun setLargeIcons(large: Boolean) = repository.setLargeIcons(large)
     fun setIconShape(shape: IconShape) = repository.setIconShape(shape)

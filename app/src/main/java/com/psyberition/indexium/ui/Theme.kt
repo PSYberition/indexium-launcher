@@ -31,6 +31,9 @@ val LabelShadow = Shadow(
 /** Corner rounding of each app card. */
 val CardCornerRadius = 20.dp
 
+/** Corner rounding where a card touches another one (see [cardCorners]). */
+val CardInnerCornerRadius = 6.dp
+
 /** Gap between neighbouring cards, both vertically and between the two columns. */
 val CardSpacing = 6.dp
 
@@ -80,6 +83,9 @@ val TopContentExtraPadding = 15.dp
 
 /** Height of the bottom search pill. */
 val SearchBarHeight = 52.dp
+
+/** Gap between the favorites dock and the search pill below it. */
+val DockGap = 6.dp
 
 /** Side margin and gap above the navigation bar / keyboard for the search pill. */
 val SearchBarSideMargin = 12.dp

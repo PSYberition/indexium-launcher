@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -175,10 +175,10 @@ fun SettingsList(
         contentPadding = contentPadding,
         state = state,
         fullSpan = FullSpan,
-    ) { entry, iconOnRight ->
+    ) { entry, iconOnRight, corners ->
         when {
             entry.kind == SettingKind.Header -> SectionHeader(entry.title)
-            else -> SettingCard(entry, iconOnRight) { handlers.onClick(entry.id) }
+            else -> SettingCard(entry, iconOnRight, corners) { handlers.onClick(entry.id) }
         }
     }
 }
@@ -199,12 +199,12 @@ private fun SectionHeader(title: String) {
 
 /** A settings card: same shape, padding and outer-glyph mirroring as an app card. */
 @Composable
-private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, onClick: () -> Unit) {
+private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, corners: CardCorners, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(cardHeight(CardIconSize))
-            .clip(RoundedCornerShape(CardCornerRadius))
+            .clip(remember(corners) { corners.toShape() })
             .clickable(onClick = onClick)
             .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,

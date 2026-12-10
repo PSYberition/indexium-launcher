@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.psyberition.indexium.data.AppEntry
 import com.psyberition.indexium.data.ContactEntry
 import com.psyberition.indexium.data.CustomLink
+import com.psyberition.indexium.data.Favorites
 import com.psyberition.indexium.data.History
 import com.psyberition.indexium.data.ItemKeys
 import com.psyberition.indexium.data.LinkState
@@ -69,6 +70,17 @@ class Directory(
     private val shortcutsByKey = shortcuts.associateBy { it.key }
     private val hidden = links.hiddenKeys()
 
+    /** Every tag the user has given any app, alphabetical: suggestions for the tag editor. */
+    val allTags: List<String> = apps.flatMap { it.tags }.distinct().sorted()
+
+    /** Apps matching [query] by name (the custom or the original one) or tag; name matches first. */
+    private fun matchingApps(query: String): List<AppEntry> =
+        filterByLabel(
+            apps, query, { it.label },
+            { if (it.originalLabel != it.label) listOf(it.originalLabel) else emptyList() },
+            { it.tags },
+        )
+
     fun app(key: String): AppEntry? = appsByKey[key]
     fun contact(key: String): ContactEntry? = contactsByKey[key]
     fun shortcut(key: String): ShortcutEntry? = shortcutsByKey[key]
@@ -89,8 +101,13 @@ class Directory(
      * their linked contact, and anything that can't be found right now (an uninstalled app, a
      * contact or shortcut source that is switched off) is skipped without being forgotten.
      */
-    fun history(stored: List<String>): List<HomeItem> =
-        History.visibleKeys(stored, links).mapNotNull { key ->
+    fun history(stored: List<String>): List<HomeItem> = itemsFor(History.visibleKeys(stored, links))
+
+    /** The favorites dock: [stored] keys in dock order, resolved like [history]. */
+    fun favorites(stored: List<String>): List<HomeItem> = itemsFor(Favorites.normalize(stored, links))
+
+    private fun itemsFor(keys: List<String>): List<HomeItem> =
+        keys.mapNotNull { key ->
             when {
                 ItemKeys.isContact(key) -> contact(key)?.let(::contactItem)
                 ItemKeys.isShortcut(key) -> shortcut(key)?.let(::ShortcutItem)
@@ -100,7 +117,7 @@ class Directory(
 
     /** Apps only, for the app drawer: a blank query lists them all. */
     fun appResults(query: String): List<HomeItem> =
-        if (query.isBlank()) apps.map(::AppItem) else filterByLabel(apps, query, { it.label }).map(::AppItem)
+        if (query.isBlank()) apps.map(::AppItem) else matchingApps(query).map(::AppItem)
 
     /**
      * The results for [query]. A blank query shows just the apps. Otherwise apps, then contacts,
@@ -110,7 +127,7 @@ class Directory(
     fun results(query: String): List<HomeItem> {
         if (query.isBlank()) return apps.map(::AppItem)
         val out = ArrayList<HomeItem>()
-        filterByLabel(apps, query, { it.label }).mapTo(out, ::AppItem)
+        matchingApps(query).mapTo(out, ::AppItem)
         val visibleContacts = contacts.filter { it.key !in hidden }
         filterByLabel(
             visibleContacts, query, { it.name },

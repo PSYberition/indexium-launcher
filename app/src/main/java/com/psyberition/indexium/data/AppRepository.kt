@@ -13,7 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,8 +39,27 @@ class AppRepository(
     private val density = appContext.resources.displayMetrics.density
     private val shaper = IconShaper(appContext.resources)
 
-    private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
-    val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
+    /** Installed apps as the system names them (Indexium itself left out). */
+    private val rawApps = MutableStateFlow<List<AppEntry>>(emptyList())
+
+    /** Custom app names by [AppEntry.key]; one preference per app, in their own file. */
+    private val namePrefs = appContext.getSharedPreferences("indexium_app_names", Context.MODE_PRIVATE)
+    private val customNames = MutableStateFlow(
+        namePrefs.all.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap(),
+    )
+
+    /** The user's tags by [AppEntry.key]; none by default. One preference per app, in their own file. */
+    private val tagPrefs = appContext.getSharedPreferences("indexium_app_tags", Context.MODE_PRIVATE)
+    private val customTags = MutableStateFlow(
+        tagPrefs.all.mapNotNull { (key, value) -> (value as? String)?.let(::decodeTags)?.takeIf { it.isNotEmpty() }?.let { key to it } }.toMap(),
+    )
+
+    /** The apps with custom names and tags applied, sorted by the name shown. */
+    val apps: StateFlow<List<AppEntry>> = combine(rawApps, customNames, customTags) { raw, names, tags ->
+        raw.withCustomizations(names, tags)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val prefs = appContext.getSharedPreferences("indexium", Context.MODE_PRIVATE)
 
@@ -152,7 +175,7 @@ class AppRepository(
                 val loaded = withContext(Dispatchers.IO) { loadApps() }
                 // Icons may have changed with the package; reload them lazily.
                 iconCache.evictAll()
-                _apps.value = loaded
+                rawApps.value = loaded
             }
         }
     }
@@ -160,15 +183,32 @@ class AppRepository(
     private fun loadApps(): List<AppEntry> =
         launcherApps.profiles
             .flatMap { user ->
-                launcherApps.getActivityList(null, user).map { info ->
-                    AppEntry(
-                        label = info.label?.toString().orEmpty(),
-                        componentName = info.componentName,
-                        user = user,
-                    )
-                }
+                launcherApps.getActivityList(null, user)
+                    // Indexium never lists itself (drawer, history, search, links and the dock all start here).
+                    .filter { it.componentName.packageName != appContext.packageName }
+                    .map { info ->
+                        AppEntry(
+                            label = info.label?.toString().orEmpty(),
+                            componentName = info.componentName,
+                            user = user,
+                        )
+                    }
             }
             .sortedAlphabetically()
+
+    /** Replaces the tags of [entry] with [tags] (cleaned; an empty list removes them). */
+    fun setAppTags(entry: AppEntry, tags: List<String>) {
+        val clean = cleanTags(tags)
+        tagPrefs.edit().apply { if (clean.isEmpty()) remove(entry.key) else putString(entry.key, encodeTags(clean)) }.apply()
+        customTags.value = customTags.value.toMutableMap().also { if (clean.isEmpty()) it.remove(entry.key) else it[entry.key] = clean }
+    }
+
+    /** Gives [entry] the custom name [typed], or goes back to its original name if that is blank or unchanged. */
+    fun setAppName(entry: AppEntry, typed: String) {
+        val name = cleanAppName(typed, entry.originalLabel)
+        namePrefs.edit().apply { if (name == null) remove(entry.key) else putString(entry.key, name) }.apply()
+        customNames.value = customNames.value.toMutableMap().also { if (name == null) it.remove(entry.key) else it[entry.key] = name }
+    }
 
     /** Returns the app icon (shaped per the icon style), loading it off the main thread and caching it. */
     suspend fun loadIcon(entry: AppEntry): RenderedIcon? {

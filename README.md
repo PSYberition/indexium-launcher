@@ -43,6 +43,25 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.6.0: rename, tags, adaptive corners, favorites dock
+
+- **Rename** (app long-press menu): a custom name, kept per app and profile. It is used everywhere
+  (drawer, history, dock, link picker) and the alphabetical order. Search matches both the custom and
+  the original name. "Reset to original" clears it.
+- **Tags** (app long-press menu > Edit tags): your own tags, none by default. Search in History and the
+  drawer matches tags as well as names, so tagging apps "work" makes typing "work" list them. Name
+  matches are ranked above tag-only matches.
+- **Indexium hides itself** from its own drawer, history, search, link picker and dock.
+- **Adaptive corners**: touching cards form one block, so only the block's outer corners are large (20dp);
+  corners next to another card are small (6dp). They are worked out from each card's row, column and
+  neighbours, so they change live with search, history and the drawer. Settings sections use the same
+  rule, one block per section.
+- **Favorites dock** (History page, above the search pill, not blurred): "Add to favorites" / "Remove from
+  favorites" on app, contact and shortcut menus. Up to 5 or 6 fit (fewer with Large icons). Default look:
+  icon-only, with the outer icons lined up with the grid's outer-column icons and the rest spaced
+  evenly. Full card look: equal filled cards across the grid width with the same adaptive corners.
+  Long-press a dock item for Move left / Move right and the usual menu.
+
 ## History, search, contacts and links (0.5.0)
 
 - **History** records every launch from the history search, the drawer and the contact card's

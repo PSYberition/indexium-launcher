@@ -4,14 +4,25 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
 
+/** Where a long-pressed card is: the menu offers different extras (remove from history, move in the dock). */
+enum class MenuSource { Grid, History, Dock }
+
 /** The dialog currently open over the apps page, if any. [fromCard] returns to the contact card afterwards. */
 sealed interface Overlay {
     /** The long-press menu of a card. */
-    data class Menu(val item: HomeItem, val fromHistory: Boolean = false) : Overlay
+    data class Menu(val item: HomeItem, val source: MenuSource = MenuSource.Grid) : Overlay
+
+    /** Rename an app (by [AppEntry.linkKey]). */
+    data class Rename(val appKey: String) : Overlay
+
+    /** Edit an app's tags (by [AppEntry.linkKey]). */
+    data class EditTags(val appKey: String) : Overlay
 
     /** A contact's mini card. */
     data class Card(val contactKey: String) : Overlay
@@ -38,7 +49,27 @@ fun HomeOverlays(
     val dismiss = { setOverlay(null) }
     when (overlay) {
         null -> Unit
-        is Overlay.Menu -> ItemMenuDialog(overlay.item, overlay.fromHistory, dir, vm, setOverlay)
+        is Overlay.Menu -> ItemMenuDialog(overlay.item, overlay.source, dir, vm, setOverlay)
+        is Overlay.Rename -> {
+            val app = dir.app(overlay.appKey)
+            if (app == null) dismiss() else RenameAppDialog(
+                app = app,
+                onSave = {
+                    vm.renameApp(app, it)
+                    dismiss()
+                },
+                onDismiss = dismiss,
+            )
+        }
+        is Overlay.EditTags -> {
+            val app = dir.app(overlay.appKey)
+            if (app == null) dismiss() else EditTagsDialog(
+                app = app,
+                suggestions = dir.allTags,
+                onChange = { vm.setAppTags(app, it) },
+                onDismiss = dismiss,
+            )
+        }
         is Overlay.Card -> {
             val contact = dir.contact(overlay.contactKey)
             if (contact == null) dismiss() else ContactCardDialog(
@@ -116,7 +147,7 @@ fun HomeOverlays(
 @Composable
 private fun ItemMenuDialog(
     item: HomeItem,
-    fromHistory: Boolean,
+    source: MenuSource,
     dir: Directory,
     vm: AppListViewModel,
     setOverlay: (Overlay?) -> Unit,
@@ -126,7 +157,36 @@ private fun ItemMenuDialog(
     LauncherDialog(dismiss) {
         DialogTitle(item.label)
         Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
-            if (fromHistory) {
+            if (source == MenuSource.Dock) {
+                val dock = vm.favorites.collectAsState().value
+                val index = dock.indexOfFirst { it.key == item.key }
+                if (index > 0) {
+                    ActionRow(R.drawable.ic_arrow_left, "Move left") {
+                        vm.moveFavorite(item, -1)
+                        dismiss()
+                    }
+                }
+                if (index in 0 until dock.lastIndex) {
+                    ActionRow(R.drawable.ic_arrow_right, "Move right") {
+                        vm.moveFavorite(item, 1)
+                        dismiss()
+                    }
+                }
+            }
+            val favoriteKeys by vm.favoriteKeys.collectAsState()
+            val isFavorite = androidx.compose.runtime.remember(item, favoriteKeys, links) { vm.isFavorite(item, favoriteKeys) }
+            if (isFavorite) {
+                ActionRow(R.drawable.ic_star, "Remove from favorites") {
+                    vm.removeFavorite(item)
+                    dismiss()
+                }
+            } else {
+                ActionRow(R.drawable.ic_star_border, "Add to favorites") {
+                    vm.addFavorite(item)
+                    dismiss()
+                }
+            }
+            if (source == MenuSource.History) {
                 ActionRow(R.drawable.ic_close, "Remove from history") {
                     vm.removeFromHistory(item.historyKey)
                     dismiss()
@@ -153,6 +213,8 @@ private fun ItemMenuDialog(
                         vm.openAppInfo(item.app)
                         dismiss()
                     }
+                    ActionRow(R.drawable.ic_edit, "Rename") { setOverlay(Overlay.Rename(item.app.linkKey)) }
+                    ActionRow(R.drawable.ic_label, "Edit tags") { setOverlay(Overlay.EditTags(item.app.linkKey)) }
                     if (androidx.compose.runtime.remember(item.app) { vm.canUninstall(item.app) }) {
                         ActionRow(R.drawable.ic_delete, "Uninstall") {
                             vm.uninstall(item.app)

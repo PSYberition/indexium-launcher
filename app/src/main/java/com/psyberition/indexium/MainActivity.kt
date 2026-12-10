@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
+import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -249,6 +250,7 @@ class MainActivity : ComponentActivity() {
                         resetTick = resetCount,
                         iconEpoch = iconEpoch,
                         iconLarge = iconStyle.large,
+                        iconFullCard = iconStyle.shape == IconShape.FullCard,
                         onOpenDrawer = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()

@@ -41,6 +41,7 @@ fun HistoryScreen(
     resetTick: Int,
     iconEpoch: Int,
     iconLarge: Boolean,
+    iconFullCard: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -56,6 +57,13 @@ fun HistoryScreen(
     val searching = query.isNotBlank()
     val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
     val items = if (searching) searchResults else history.items
+    val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
+
+    // The favorites dock: capped to what fits, hidden when empty.
+    val favorites by viewModel.favorites.collectAsState()
+    val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
+    val dockItems = remember(favorites, capacity) { favorites.take(capacity) }
+    val dockHeight = if (dockItems.isEmpty()) 0.dp else cardHeight(iconSize)
 
     // Back clears the search; with nothing to clear it does nothing (this is the home screen).
     BackHandler {
@@ -67,10 +75,21 @@ fun HistoryScreen(
     // A new query, or coming back to the launcher, starts at the bottom next to the search pill.
     LaunchedEffect(query, resetTick) { gridState.scrollToItem(0) }
 
-    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, fromHistory = !searching)
+    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = if (searching) MenuSource.Grid else MenuSource.History)
+    val dockActions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Dock)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
     ListPageFrame(
+        dockHeight = dockHeight,
+        dock = {
+            FavoritesDock(
+                items = dockItems,
+                fullCard = iconFullCard,
+                iconSize = iconSize,
+                actions = dockActions,
+                iconEpoch = iconEpoch,
+            )
+        },
         bottomBar = {
             BottomBar(
                 query = query,
@@ -94,7 +113,7 @@ fun HistoryScreen(
                 items = items,
                 actions = actions,
                 iconEpoch = iconEpoch,
-                iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
+                iconSize = iconSize,
                 state = gridState,
                 modifier = frost,
                 contentPadding = padding,
@@ -146,7 +165,7 @@ fun AppDrawerScreen(
     BackHandler(onBack = back)
     LaunchedEffect(query) { gridState.scrollToItem(0) }
 
-    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, fromHistory = false)
+    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
     ListPageFrame(
@@ -179,10 +198,10 @@ fun AppDrawerScreen(
 private fun rememberResultActions(
     vm: AppListViewModel,
     setOverlay: (Overlay?) -> Unit,
-    fromHistory: Boolean,
+    source: MenuSource,
 ): ResultActions {
     val currentSetOverlay by androidx.compose.runtime.rememberUpdatedState(setOverlay)
-    return remember(vm, fromHistory) {
+    return remember(vm, source) {
         ResultActions(
             cachedIcon = vm::cachedIcon,
             loadIcon = vm::loadIcon,
@@ -195,7 +214,7 @@ private fun rememberResultActions(
                     is ContactItem -> currentSetOverlay(Overlay.Card(item.contact.key))
                 }
             },
-            onLongClick = { currentSetOverlay(Overlay.Menu(it, fromHistory)) },
+            onLongClick = { currentSetOverlay(Overlay.Menu(it, source)) },
         )
     }
 }
