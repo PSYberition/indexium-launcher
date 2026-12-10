@@ -137,92 +137,6 @@ private fun Row2(
     }
 }
 
-@Composable
-fun SettingsPage(
-    iconPackLabel: String,
-    app: AppInfo,
-    onBack: () -> Unit,
-    onOpenIconPacks: () -> Unit,
-    onOpenCredits: () -> Unit,
-) {
-    PageScaffold(title = "Settings", onBack = onBack) {
-        item { NavyCard { Row2("Icon pack", iconPackLabel, onOpenIconPacks) } }
-        item { NavyCard { Row2(app.name, "Version ${app.versionName}", onOpenCredits) } }
-    }
-}
-
-/** [selected] is the chosen pack's package name, or null for system icons. */
-@Composable
-fun IconPackPage(
-    packs: List<IconPackInfo>?,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-    onBack: () -> Unit,
-) {
-    PageScaffold(title = "Icon pack", onBack = onBack) {
-        item {
-            NavyCard {
-                Row2(
-                    title = "System icons",
-                    subtitle = "Each app's own icon",
-                    onClick = { onSelect(null) },
-                    trailing = { if (selected == null) Check() },
-                )
-            }
-        }
-        when {
-            packs == null -> item { Text("Looking for icon packs…", color = SecondaryText, modifier = Modifier.padding(8.dp)) }
-            packs.isEmpty() -> item {
-                Text(
-                    "No icon packs installed. Install one from the Play Store and it will show up here.",
-                    color = SecondaryText,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
-            else -> packItems(packs, selected, onSelect)
-        }
-    }
-}
-
-private fun LazyListScope.packItems(packs: List<IconPackInfo>, selected: String?, onSelect: (String?) -> Unit) {
-    for (pack in packs) {
-        item(key = pack.packageName) {
-            NavyCard {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(pack.packageName) }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val icon = remember(pack.packageName) {
-                        pack.icon?.toBitmap(96, 96)?.asImageBitmap()
-                    }
-                    if (icon != null) {
-                        Image(icon, contentDescription = null, modifier = Modifier.size(40.dp))
-                    } else {
-                        Spacer(Modifier.size(40.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        pack.label,
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (pack.packageName == selected) Check()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Check() {
-    Text("✓", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-}
-
 private val Libraries = listOf(
     "AndroidX Jetpack Compose (UI, Foundation, Material 3)" to "Apache License 2.0",
     "AndroidX Core KTX, Activity, Lifecycle" to "Apache License 2.0",
@@ -260,7 +174,7 @@ fun CreditsPage(app: AppInfo, iconPackName: String?, onBack: () -> Unit) {
 
 /** Loads the installed icon packs off the main thread once. */
 @Composable
-fun rememberIconPacks(load: suspend () -> List<IconPackInfo>): List<IconPackInfo>? {
-    val packs by produceState<List<IconPackInfo>?>(initialValue = null) { value = load() }
+fun rememberIconPacks(refreshKey: Any?, load: suspend () -> List<IconPackInfo>): List<IconPackInfo>? {
+    val packs by produceState<List<IconPackInfo>?>(initialValue = null, refreshKey) { value = load() }
     return packs
 }

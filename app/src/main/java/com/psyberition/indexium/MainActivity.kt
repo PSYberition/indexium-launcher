@@ -1,25 +1,22 @@
 package com.psyberition.indexium
 
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowInsetsController
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,37 +24,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
-import androidx.compose.runtime.collectAsState
-import com.psyberition.indexium.ui.AppList
-import com.psyberition.indexium.ui.AppListViewModel
-import com.psyberition.indexium.ui.CardSpacing
-import com.psyberition.indexium.ui.IndexiumTheme
-import com.psyberition.indexium.ui.SearchBar
-import com.psyberition.indexium.ui.SearchBarBottomMargin
-import com.psyberition.indexium.ui.SearchBarHeight
-import com.psyberition.indexium.ui.SearchBarSideMargin
-import com.psyberition.indexium.ui.BottomFrostExtraHeight
-import com.psyberition.indexium.ui.TopFrostExtraHeight
-import com.psyberition.indexium.ui.TopContentExtraPadding
-import com.psyberition.indexium.ui.edgeFrost
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import com.psyberition.indexium.data.IconPacks
 import com.psyberition.indexium.ui.AppInfo
+import com.psyberition.indexium.ui.AppList
+import com.psyberition.indexium.ui.AppListViewModel
+import com.psyberition.indexium.ui.BottomBar
+import com.psyberition.indexium.ui.CardIconSize
+import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
-import com.psyberition.indexium.ui.IconPackPage
-import com.psyberition.indexium.ui.MenuButton
-import com.psyberition.indexium.ui.SettingsPage
+import com.psyberition.indexium.ui.IndexiumTheme
+import com.psyberition.indexium.ui.ListPageFrame
+import com.psyberition.indexium.ui.SettingId
+import com.psyberition.indexium.ui.SettingKind
+import com.psyberition.indexium.ui.SettingsHandlers
+import com.psyberition.indexium.ui.SettingsList
+import com.psyberition.indexium.ui.buildSettingEntries
+import com.psyberition.indexium.ui.filterSettings
 import com.psyberition.indexium.ui.rememberIconPacks
-import androidx.compose.ui.platform.LocalContext
 
-private enum class Page { Home, Settings, IconPacks, Credits }
+private enum class Page { Home, Settings, Credits }
 
 /** The HOME activity: the full app list over the wallpaper, with a search pill at the bottom. */
 class MainActivity : ComponentActivity() {
@@ -67,10 +57,54 @@ class MainActivity : ComponentActivity() {
     /** Bumped whenever the launcher comes back to the foreground or Home is pressed again. */
     private val homeResetCount = mutableIntStateOf(0)
 
+    /** Bumped on every resume, so screens can refresh state such as "is the default launcher". */
+    private val resumeTick = mutableIntStateOf(0)
+
+    /** Set before sending the user to a system screen, so coming back doesn't jump to the app list. */
+    private var skipNextHomeReset = false
+
+    private val roleRequest =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { resumeTick.intValue++ }
+
     override fun onResume() {
         super.onResume()
         keepSystemBarIconsLight()
-        homeResetCount.intValue++
+        resumeTick.intValue++
+        if (skipNextHomeReset) skipNextHomeReset = false else homeResetCount.intValue++
+    }
+
+    private fun isDefaultLauncher(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles.isRoleAvailable(RoleManager.ROLE_HOME)) return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName == packageName
+    }
+
+    /**
+     * Opens the system's choose-default-home flow: the role dialog on Android 10+, otherwise (or
+     * if Indexium already is the default, to let the user change it) the Home settings screen.
+     */
+    private fun openDefaultLauncherSettings() {
+        skipNextHomeReset = true
+        val asked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                roleRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        if (asked) return
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            skipNextHomeReset = false
+            Toast.makeText(this, "Couldn't open the home app settings", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -118,23 +152,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IndexiumTheme {
-                val apps by viewModel.apps.collectAsState()
-                val gridState = rememberLazyGridState()
-                val safe = WindowInsets.safeDrawing.asPaddingValues()
-                val bottomInset = WindowInsets.ime.union(WindowInsets.navigationBars)
-                    .asPaddingValues().calculateBottomPadding()
-
-                // From the screen bottom to the top of the search pill.
-                val searchAreaBottom = bottomInset + SearchBarBottomMargin + SearchBarHeight +
-                    CardSpacing * 2
-
-                var query by rememberSaveable { mutableStateOf("") }
-                val keyboard = LocalSoftwareKeyboardController.current
                 val focusManager = LocalFocusManager.current
-
+                val keyboard = LocalSoftwareKeyboardController.current
                 var page by rememberSaveable { mutableStateOf(Page.Home) }
-                val iconPack by viewModel.iconPack.collectAsState()
+                val iconStyle by viewModel.iconStyle.collectAsState()
                 val iconEpoch by viewModel.iconEpoch.collectAsState()
+                val iconPack by viewModel.iconPack.collectAsState()
                 val context = LocalContext.current
                 val iconPackName = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } }
                 val appInfo = remember {
@@ -148,6 +171,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val resetCount = homeResetCount.intValue
+                var query by rememberSaveable { mutableStateOf("") }
                 LaunchedEffect(resetCount) {
                     if (resetCount > 0) {
                         page = Page.Home
@@ -157,99 +181,186 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val filtered by remember(apps) {
-                    derivedStateOf {
-                        val q = query.trim()
-                        if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
-                    }
-                }
-
-                // Back clears the search first; otherwise it does nothing on the home screen.
-                BackHandler(enabled = page == Page.Home) {
-                    if (query.isNotEmpty()) query = ""
-                    focusManager.clearFocus(force = true)
-                    keyboard?.hide()
-                }
-
-                // Back inside settings steps up one level, ending at the launcher.
-                BackHandler(enabled = page != Page.Home) {
-                    page = if (page == Page.IconPacks || page == Page.Credits) Page.Settings else Page.Home
-                }
-
-                // Any new query starts at the bottom of the (reversed) list, next to the search pill.
-                LaunchedEffect(query) { gridState.scrollToItem(0) }
-
-                val cachedIcon = remember { viewModel::cachedIcon }
-                val loadIcon = remember { viewModel::loadIcon }
-                val launch = remember { viewModel::launch }
-
-                if (page == Page.Home) Box(Modifier.fillMaxSize()) {
-                    AppList(
-                        apps = filtered,
-                        cachedIcon = cachedIcon,
-                        loadIcon = loadIcon,
-                        onAppClick = launch,
+                when (page) {
+                    Page.Home -> HomeScreen(
+                        viewModel = viewModel,
+                        query = query,
+                        onQueryChange = { query = it },
                         iconEpoch = iconEpoch,
-                        state = gridState,
-                        // Top and bottom edge frost is drawn by the grid itself (blurred copy of
-                        // its own content), so it needs no separate overlay composables.
-                        modifier = Modifier.edgeFrost(
-                            topHeight = safe.calculateTopPadding() + TopFrostExtraHeight,
-                            bottomHeight = searchAreaBottom + BottomFrostExtraHeight,
-                        ),
-                        // Reversed grid: bottom padding sits before the first (bottom) row and
-                        // keeps it above the search pill; top padding is at the far end, which
-                        // scrolls under the top frost.
-                        contentPadding = PaddingValues(
-                            top = safe.calculateTopPadding() + TopContentExtraPadding,
-                            bottom = searchAreaBottom,
-                        ),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(
-                                start = SearchBarSideMargin,
-                                end = SearchBarSideMargin,
-                                bottom = bottomInset + SearchBarBottomMargin,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SearchBar(
-                            query = query,
-                            onQueryChange = { query = it },
-                            onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(SearchBarSideMargin))
-                        MenuButton(onClick = {
+                        iconLarge = iconStyle.large,
+                        onOpenSettings = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
                             page = Page.Settings
-                        })
+                        },
+                    )
+                    Page.Settings -> {
+                        val resume = resumeTick.intValue
+                        SettingsScreen(
+                            viewModel = viewModel,
+                            app = appInfo,
+                            isDefaultLauncher = remember(resume) { isDefaultLauncher() },
+                            resumeTick = resume,
+                            onBack = { page = Page.Home },
+                            onOpenCredits = { page = Page.Credits },
+                            onSetDefault = ::openDefaultLauncherSettings,
+                        )
                     }
-                } else when (page) {
-                    Page.Settings -> SettingsPage(
-                        iconPackLabel = iconPackName ?: "System icons",
-                        app = appInfo,
-                        onBack = { page = Page.Home },
-                        onOpenIconPacks = { page = Page.IconPacks },
-                        onOpenCredits = { page = Page.Credits },
-                    )
-                    Page.IconPacks -> IconPackPage(
-                        packs = rememberIconPacks { viewModel.installedIconPacks() },
-                        selected = iconPack,
-                        onSelect = viewModel::setIconPack,
-                        onBack = { page = Page.Settings },
-                    )
-                    Page.Credits -> CreditsPage(
-                        app = appInfo,
-                        iconPackName = iconPackName,
-                        onBack = { page = Page.Settings },
-                    )
-                    Page.Home -> Unit
+                    Page.Credits -> {
+                        BackHandler { page = Page.Settings }
+                        CreditsPage(
+                            app = appInfo,
+                            iconPackName = iconPackName,
+                            onBack = { page = Page.Settings },
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** The apps page: the full app list with a search pill and a settings button at the bottom. */
+@Composable
+private fun HomeScreen(
+    viewModel: AppListViewModel,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    iconEpoch: Int,
+    iconLarge: Boolean,
+    onOpenSettings: () -> Unit,
+) {
+    val apps by viewModel.apps.collectAsState()
+    val gridState = rememberLazyGridState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    val filtered by remember(apps) {
+        derivedStateOf {
+            val q = query.trim()
+            if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+        }
+    }
+
+    // Back clears the search first; otherwise it does nothing on the home screen.
+    BackHandler {
+        if (query.isNotEmpty()) onQueryChange("")
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
+
+    // Any new query starts at the bottom of the (reversed) list, next to the search pill.
+    LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    val cachedIcon = remember { viewModel::cachedIcon }
+    val loadIcon = remember { viewModel::loadIcon }
+    val launch = remember { viewModel::launch }
+
+    ListPageFrame(
+        bottomBar = {
+            BottomBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
+                hint = "Search apps",
+                buttonIcon = R.drawable.ic_menu,
+                buttonDescription = "Settings",
+                onButton = onOpenSettings,
+            )
+        },
+    ) { frost, padding ->
+        AppList(
+            apps = filtered,
+            cachedIcon = cachedIcon,
+            loadIcon = loadIcon,
+            onAppClick = launch,
+            iconEpoch = iconEpoch,
+            iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
+            state = gridState,
+            modifier = frost,
+            contentPadding = padding,
+        )
+    }
+}
+
+/**
+ * The settings page. Laid out exactly like the apps page (same grid, cards, frost and bottom
+ * bar); the search filters the settings and the round button goes back to the app list.
+ */
+@Composable
+private fun SettingsScreen(
+    viewModel: AppListViewModel,
+    app: AppInfo,
+    isDefaultLauncher: Boolean,
+    resumeTick: Int,
+    onBack: () -> Unit,
+    onOpenCredits: () -> Unit,
+    onSetDefault: () -> Unit,
+) {
+    val context = LocalContext.current
+    val style by viewModel.iconStyle.collectAsState()
+    val iconPack by viewModel.iconPack.collectAsState()
+    val iconPackLabel = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } ?: "System icons" }
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    val gridState = rememberLazyGridState()
+    val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
+
+    val all = remember(isDefaultLauncher, iconPackLabel, style, expanded, app) {
+        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, expanded, app)
+    }
+    val visible = remember(all, query) { filterSettings(all, query) }
+
+    BackHandler(onBack = onBack)
+    LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    val handlers = SettingsHandlers(
+        onClick = { id ->
+            when (id) {
+                SettingId.Reload -> {
+                    viewModel.reloadAll()
+                    Toast.makeText(context, "Reloading apps and icons", Toast.LENGTH_SHORT).show()
+                }
+                SettingId.DefaultLauncher -> onSetDefault()
+                SettingId.IconPack, SettingId.IconShape -> expanded = if (expanded == id) null else id
+                SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
+                SettingId.ForceShape -> viewModel.setForceShape(!style.force)
+                SettingId.About -> onOpenCredits()
+            }
+        },
+        onSelectPack = {
+            viewModel.setIconPack(it)
+            expanded = null
+        },
+        onSelectShape = {
+            viewModel.setIconShape(it)
+            expanded = null
+        },
+    )
+
+    ListPageFrame(
+        bottomBar = {
+            BottomBar(
+                query = query,
+                onQueryChange = { query = it },
+                onSearch = { visible.firstOrNull { it.kind != SettingKind.Header }?.let { handlers.onClick(it.id) } },
+                hint = "Search settings",
+                buttonIcon = R.drawable.ic_back,
+                buttonDescription = "Back",
+                onButton = onBack,
+            )
+        },
+    ) { frost, padding ->
+        SettingsList(
+            entries = visible,
+            packs = packs,
+            selectedPack = iconPack,
+            selectedShape = style.shape,
+            handlers = handlers,
+            state = gridState,
+            modifier = frost,
+            contentPadding = padding,
+        )
     }
 }

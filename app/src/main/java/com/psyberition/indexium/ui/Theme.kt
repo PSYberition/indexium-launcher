@@ -47,6 +47,9 @@ val CardIconLabelSpacing = 10.dp
 /** App icon size inside a card. */
 val CardIconSize = 44.dp
 
+/** App icon size when "Large icons" is on. The card grows to fit. */
+val CardIconSizeLarge = 56.dp
+
 // ---- Edge frost (top and bottom), modelled on the Grok chat fade ----
 // Each strip is a progressive blur plus a dark scrim, both strongest at the screen edge and easing
 // smoothly to zero at the inner end of the strip.

@@ -45,6 +45,7 @@ fun SearchBar(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: String = "Search apps",
 ) {
     val shape = RoundedCornerShape(percent = 50)
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -82,7 +83,7 @@ fun SearchBar(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "Search apps",
+                            text = hint,
                             style = textStyle.copy(color = Color.White.copy(alpha = 0.75f)),
                         )
                     }
@@ -93,9 +94,14 @@ fun SearchBar(
     )
 }
 
-/** Round menu button beside the search pill: same height and tint as the pill. */
+/** Round button beside the search pill: same height and tint as the pill. */
 @Composable
-fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RoundButton(
+    iconRes: Int,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier
             .size(SearchBarHeight)
@@ -105,10 +111,35 @@ fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_menu),
-            contentDescription = "Settings",
+            painter = painterResource(iconRes),
+            contentDescription = description,
             colorFilter = ColorFilter.tint(Color.White),
             modifier = Modifier.size(24.dp),
         )
+    }
+}
+
+/** The bottom bar shared by the apps and settings pages: search pill plus a round button. */
+@Composable
+fun BottomBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    hint: String,
+    buttonIcon: Int,
+    buttonDescription: String,
+    onButton: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        SearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+            hint = hint,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(SearchBarSideMargin))
+        RoundButton(buttonIcon, buttonDescription, onButton)
     }
 }

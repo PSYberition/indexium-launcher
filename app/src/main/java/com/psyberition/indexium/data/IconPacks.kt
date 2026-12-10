@@ -3,11 +3,9 @@ package com.psyberition.indexium.data
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.util.Xml
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.drawable.toBitmap
 import org.xmlpull.v1.XmlPullParser
 
 /** An installed icon pack. */
@@ -22,12 +20,11 @@ class IconPack(
 ) {
     private val resources = context.packageManager.getResourcesForApplication(packageName)
 
-    /** The pack's drawable for [pkg]/[cls] as a bitmap, or null when the pack doesn't theme it. */
-    fun iconFor(pkg: String, cls: String, sizePx: Int): Bitmap? {
+    /** The pack's drawable for [pkg]/[cls], or null when the pack doesn't theme it. */
+    fun drawableFor(pkg: String, cls: String): Drawable? {
         val id = mapping["$pkg/$cls"] ?: return null
         return runCatching {
             ResourcesCompat.getDrawableForDensity(resources, id, densityDpi, null)
-                ?.toBitmap(sizePx, sizePx)
         }.getOrNull()
     }
 }

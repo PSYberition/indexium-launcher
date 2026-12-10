@@ -5,7 +5,6 @@ import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.os.UserHandle
 import android.util.LruCache
-import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +28,8 @@ class AppRepository(
     private val appContext = context.applicationContext
     private val launcherApps = appContext.getSystemService(LauncherApps::class.java)
     private val densityDpi = appContext.resources.displayMetrics.densityDpi
-    private val iconSizePx = (ICON_SIZE_DP * appContext.resources.displayMetrics.density).toInt()
+    private val density = appContext.resources.displayMetrics.density
+    private val shaper = IconShaper(appContext.resources)
 
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
@@ -40,11 +40,26 @@ class AppRepository(
     private val _iconPack = MutableStateFlow(prefs.getString(PREF_ICON_PACK, null))
     val iconPack: StateFlow<String?> = _iconPack.asStateFlow()
 
+    /** Icon size, shape and force-shape options. */
+    private val _iconStyle = MutableStateFlow(
+        IconStyle(
+            large = prefs.getBoolean(PREF_ICON_LARGE, false),
+            shape = prefs.getString(PREF_ICON_SHAPE, null)
+                ?.let { name -> IconShape.entries.firstOrNull { it.name == name } }
+                ?: IconShape.System,
+            force = prefs.getBoolean(PREF_ICON_FORCE, false),
+        ),
+    )
+    val iconStyle: StateFlow<IconStyle> = _iconStyle.asStateFlow()
+
     /** Bumped whenever icons must be re-read (pack changed or finished loading). */
     private val _iconEpoch = MutableStateFlow(0)
     val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
 
-    @Volatile private var activePack: IconPack? = null
+    /** Everything an icon render depends on; replaced as a whole so stale renders can be spotted. */
+    private class RenderConfig(val pack: IconPack?, val style: IconStyle, val sizePx: Int)
+
+    @Volatile private var config = RenderConfig(null, _iconStyle.value, sizePxFor(_iconStyle.value))
     private var packJob: Job? = null
 
     private val iconCache = LruCache<String, Bitmap>(ICON_CACHE_SIZE)
@@ -83,10 +98,38 @@ class AppRepository(
         packJob = scope.launch {
             val pack = if (packageName == null) null
             else withContext(Dispatchers.IO) { IconPacks.load(appContext, packageName, densityDpi) }
-            activePack = pack
+            config = RenderConfig(pack, _iconStyle.value, sizePxFor(_iconStyle.value))
             iconCache.evictAll()
             _iconEpoch.value++
         }
+    }
+
+    fun setLargeIcons(large: Boolean) = updateStyle { it.copy(large = large) }
+
+    fun setIconShape(shape: IconShape) = updateStyle { it.copy(shape = shape) }
+
+    fun setForceShape(force: Boolean) = updateStyle { it.copy(force = force) }
+
+    private fun updateStyle(change: (IconStyle) -> IconStyle) {
+        val style = change(_iconStyle.value)
+        prefs.edit()
+            .putBoolean(PREF_ICON_LARGE, style.large)
+            .putString(PREF_ICON_SHAPE, style.shape.name)
+            .putBoolean(PREF_ICON_FORCE, style.force)
+            .apply()
+        _iconStyle.value = style
+        config = RenderConfig(config.pack, style, sizePxFor(style))
+        iconCache.evictAll()
+        _iconEpoch.value++
+    }
+
+    private fun sizePxFor(style: IconStyle): Int =
+        ((if (style.large) ICON_SIZE_LARGE_DP else ICON_SIZE_DP) * density).toInt()
+
+    /** Re-queries the installed apps, re-reads the icon pack and redraws every icon. */
+    fun reloadAll() {
+        reload()
+        applyIconPack(_iconPack.value, persist = false)
     }
 
     suspend fun installedIconPacks(): List<IconPackInfo> =
@@ -123,22 +166,26 @@ class AppRepository(
             }
             .sortedAlphabetically()
 
-    /** Returns the app icon, loading it off the main thread and caching the result. */
+    /** Returns the app icon (shaped per the icon style), loading it off the main thread and caching it. */
     suspend fun loadIcon(entry: AppEntry): Bitmap? {
         iconCache.get(entry.key)?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache.get(entry.key) ?: run {
-                val pack = activePack
-                val icon = pack?.iconFor(
-                    entry.componentName.packageName, entry.componentName.className, iconSizePx,
+                val cfg = config
+                val drawable = cfg.pack?.drawableFor(
+                    entry.componentName.packageName, entry.componentName.className,
                 ) ?: runCatching {
                     launcherApps.getActivityList(entry.componentName.packageName, entry.user)
                         .firstOrNull { it.componentName == entry.componentName }
                         ?.getBadgedIcon(densityDpi)
-                        ?.toBitmap(iconSizePx, iconSizePx)
                 }.getOrNull()
-                // Don't cache a result computed for a pack that has since been replaced.
-                if (icon != null && pack === activePack) iconCache.put(entry.key, icon)
+                val icon = drawable?.let {
+                    runCatching {
+                        shaper.render(it, cfg.sizePx, cfg.style, entry.componentName.packageName.hashCode())
+                    }.getOrNull()
+                }
+                // Don't cache a result computed for a pack or style that has since been replaced.
+                if (icon != null && cfg === config) iconCache.put(entry.key, icon)
                 icon
             }
         }
@@ -156,6 +203,10 @@ class AppRepository(
     private companion object {
         const val PREF_ICON_PACK = "icon_pack"
         const val ICON_CACHE_SIZE = 256
+        const val PREF_ICON_LARGE = "icon_large"
+        const val PREF_ICON_SHAPE = "icon_shape"
+        const val PREF_ICON_FORCE = "icon_force"
         const val ICON_SIZE_DP = 48
+        const val ICON_SIZE_LARGE_DP = 60
     }
 }
