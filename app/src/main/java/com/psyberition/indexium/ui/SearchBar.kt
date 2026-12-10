@@ -1,6 +1,7 @@
 package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,25 +28,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 
-private val SearchBarBlurRadius = 24.dp
 private val SearchBarHorizontalPadding = 18.dp
 private val SearchIconSize = 22.dp
 private val SearchIconTextSpacing = 12.dp
 
 /**
- * Pill-shaped search field for the bottom of the home screen. Frosted with Haze over the app
- * grid behind it (translucent tint only on API < 31). White text and hint with a subtle shadow.
+ * Pill-shaped search field for the bottom of the home screen. Dark translucent pill sitting over
+ * the bottom edge frost of the app grid. White text and hint with a subtle shadow.
  */
 @Composable
 fun SearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
-    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(percent = 50)
@@ -69,12 +65,8 @@ fun SearchBar(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(shape)
-                    .hazeEffect(state = hazeState) {
-                        blurRadius = SearchBarBlurRadius
-                        noiseFactor = 0f
-                        tints = listOf(HazeTint(SearchBarTint))
-                        fallbackTint = HazeTint(SearchBarFallbackTint)
-                    }
+                    
+                    .background(SearchBarTint)
                     .padding(horizontal = SearchBarHorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

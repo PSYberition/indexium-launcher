@@ -26,6 +26,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,7 +81,10 @@ fun AppList(
             bottom = contentPadding.calculateBottomPadding(),
         ),
         horizontalArrangement = Arrangement.spacedBy(CardSpacing),
-        verticalArrangement = Arrangement.spacedBy(CardSpacing),
+        // reverseLayout does NOT flip the arrangement: Top would pin a short list (search results)
+        // to the top of the screen. Bottom keeps it hugging the search pill, with the first item
+        // at the bottom-right.
+        verticalArrangement = Arrangement.spacedBy(CardSpacing, Alignment.Bottom),
     ) {
         itemsIndexed(
             cells,
@@ -101,6 +106,7 @@ fun AppList(
 }
 
 /** A grid slot: an app, or an empty slot used to push a lone trailing app into the right column. */
+@Immutable
 private sealed interface GridCell {
     data class App(val entry: AppEntry) : GridCell
     data object Placeholder : GridCell
@@ -171,12 +177,16 @@ private fun AppIcon(
     loadIcon: suspend (AppEntry) -> Bitmap?,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap by produceState(initialValue = cachedIcon(entry), entry.key) {
-        if (value == null) value = loadIcon(entry)
+    // Wrap the bitmap once per load, not on every recomposition.
+    val bitmap by produceState<ImageBitmap?>(
+        initialValue = cachedIcon(entry)?.asImageBitmap(),
+        entry.key,
+    ) {
+        if (value == null) value = loadIcon(entry)?.asImageBitmap()
     }
     val icon = bitmap
     if (icon != null) {
-        Image(bitmap = icon.asImageBitmap(), contentDescription = null, modifier = modifier)
+        Image(bitmap = icon, contentDescription = null, modifier = modifier)
     } else {
         Spacer(modifier)
     }

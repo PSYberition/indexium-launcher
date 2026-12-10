@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -43,13 +41,10 @@ import com.psyberition.indexium.ui.SearchBar
 import com.psyberition.indexium.ui.SearchBarBottomMargin
 import com.psyberition.indexium.ui.SearchBarHeight
 import com.psyberition.indexium.ui.SearchBarSideMargin
-import com.psyberition.indexium.ui.EdgeFrost
-import com.psyberition.indexium.ui.FrostEdge
 import com.psyberition.indexium.ui.BottomFrostExtraHeight
 import com.psyberition.indexium.ui.TopFrostExtraHeight
 import com.psyberition.indexium.ui.TopContentExtraPadding
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import com.psyberition.indexium.ui.edgeFrost
 
 /** The HOME activity: the full app list over the wallpaper, with a search pill at the bottom. */
 class MainActivity : ComponentActivity() {
@@ -111,7 +106,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             IndexiumTheme {
                 val apps by viewModel.apps.collectAsState()
-                val hazeState = rememberHazeState()
                 val gridState = rememberLazyGridState()
                 val safe = WindowInsets.safeDrawing.asPaddingValues()
                 val bottomInset = WindowInsets.ime.union(WindowInsets.navigationBars)
@@ -148,14 +142,26 @@ class MainActivity : ComponentActivity() {
                     keyboard?.hide()
                 }
 
+                // Any new query starts at the bottom of the (reversed) list, next to the search pill.
+                LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+                val cachedIcon = remember { viewModel::cachedIcon }
+                val loadIcon = remember { viewModel::loadIcon }
+                val launch = remember { viewModel::launch }
+
                 Box(Modifier.fillMaxSize()) {
                     AppList(
                         apps = filtered,
-                        cachedIcon = viewModel::cachedIcon,
-                        loadIcon = viewModel::loadIcon,
-                        onAppClick = viewModel::launch,
+                        cachedIcon = cachedIcon,
+                        loadIcon = loadIcon,
+                        onAppClick = launch,
                         state = gridState,
-                        modifier = Modifier.hazeSource(hazeState),
+                        // Top and bottom edge frost is drawn by the grid itself (blurred copy of
+                        // its own content), so it needs no separate overlay composables.
+                        modifier = Modifier.edgeFrost(
+                            topHeight = safe.calculateTopPadding() + TopFrostExtraHeight,
+                            bottomHeight = searchAreaBottom + BottomFrostExtraHeight,
+                        ),
                         // Reversed grid: bottom padding sits before the first (bottom) row and
                         // keeps it above the search pill; top padding is at the far end, which
                         // scrolls under the top frost.
@@ -164,27 +170,10 @@ class MainActivity : ComponentActivity() {
                             bottom = searchAreaBottom,
                         ),
                     )
-                    EdgeFrost(
-                        hazeState = hazeState,
-                        edge = FrostEdge.Bottom,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(searchAreaBottom + BottomFrostExtraHeight),
-                    )
-                    EdgeFrost(
-                        hazeState = hazeState,
-                        edge = FrostEdge.Top,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(safe.calculateTopPadding() + TopFrostExtraHeight),
-                    )
                     SearchBar(
                         query = query,
                         onQueryChange = { query = it },
                         onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
-                        hazeState = hazeState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(
