@@ -10,14 +10,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,8 @@ object SettingId {
     const val LargeIcons = "large_icons"
     const val IconShape = "icon_shape"
     const val ForceShape = "force_shape"
+    const val Contacts = "search_contacts"
+    const val Shortcuts = "search_shortcuts"
     const val About = "about"
 }
 
@@ -79,6 +82,9 @@ fun buildSettingEntries(
     iconPackLabel: String,
     style: IconStyle,
     app: AppInfo,
+    contactsEnabled: Boolean = false,
+    shortcutsEnabled: Boolean = false,
+    shortcutsAccess: Boolean = true,
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -117,6 +123,19 @@ fun buildSettingEntries(
     ),
     SettingEntry("header_icons", "Icons", SettingKind.Header),
     SettingEntry(
+        SettingId.Contacts, "Contacts", SettingKind.Toggle,
+        subtitle = "Find people by name",
+        keywords = "search people phone address book link",
+        checked = contactsEnabled,
+    ),
+    SettingEntry(
+        SettingId.Shortcuts, "App shortcuts", SettingKind.Toggle,
+        subtitle = if (shortcutsEnabled && !shortcutsAccess) "Needs Indexium as default launcher" else "Chats and actions inside apps",
+        keywords = "search shortcuts discord dm chats actions link",
+        checked = shortcutsEnabled,
+    ),
+    SettingEntry("header_search", "Search", SettingKind.Header),
+    SettingEntry(
         SettingId.About, app.name, SettingKind.About,
         subtitle = "Version ${app.versionName}",
         keywords = "about info credits licenses version",
@@ -148,7 +167,7 @@ fun SettingsList(
     handlers: SettingsHandlers,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    state: LazyGridState = rememberLazyGridState(),
+    state: LazyListState = rememberLazyListState(),
 ) {
     BottomUpGrid(
         items = entries,
@@ -184,6 +203,7 @@ private fun SectionHeader(title: String) {
 private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
+            .fillMaxSize()
             .clip(RoundedCornerShape(CardCornerRadius))
             .clickable(onClick = onClick)
             .heightIn(min = SettingMinHeight)

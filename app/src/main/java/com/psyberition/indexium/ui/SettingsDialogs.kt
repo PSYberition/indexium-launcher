@@ -47,10 +47,10 @@ import com.psyberition.indexium.data.iconShapePath
 /** Which settings dialog is open. */
 enum class SettingsDialog { IconPack, IconShape }
 
-private val DialogShape = RoundedCornerShape(28.dp)
-private val DialogSurface = Color(0xFF16161A).copy(alpha = 0.88f)
-private val DialogBorder = Color.White.copy(alpha = 0.12f)
-private val DialogNoteColor = Color.White.copy(alpha = 0.72f)
+internal val DialogShape = RoundedCornerShape(28.dp)
+internal val DialogSurface = Color(0xFF16161A).copy(alpha = 0.88f)
+internal val DialogBorder = Color.White.copy(alpha = 0.12f)
+internal val DialogNoteColor = Color.White.copy(alpha = 0.72f)
 private val DialogOptionIconSize = 32.dp
 
 /** Picks the icon pack. Choosing an option applies it and closes the dialog. */
@@ -95,7 +95,7 @@ fun IconShapeDialog(
 
 /** Dark, translucent, rounded dialog that matches the launcher's look. */
 @Composable
-private fun SettingsDialogFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun SettingsDialogFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -126,7 +126,7 @@ private fun SettingsDialogFrame(title: String, onDismiss: () -> Unit, content: @
 }
 
 @Composable
-private fun DialogOptionRow(
+internal fun DialogOptionRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -166,7 +166,7 @@ private fun DialogOptionRow(
 }
 
 @Composable
-private fun DialogNote(text: String) {
+internal fun DialogNote(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

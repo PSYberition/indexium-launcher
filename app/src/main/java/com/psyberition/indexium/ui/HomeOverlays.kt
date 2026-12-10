@@ -1,0 +1,176 @@
+package com.psyberition.indexium.ui
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.psyberition.indexium.R
+
+/** The dialog currently open over the apps page, if any. [fromCard] returns to the contact card afterwards. */
+sealed interface Overlay {
+    /** The long-press menu of a card. */
+    data class Menu(val item: HomeItem) : Overlay
+
+    /** A contact's mini card. */
+    data class Card(val contactKey: String) : Overlay
+
+    /** Choose what to link to a contact (shortcut, contact, app or a custom link). */
+    data class PickTarget(val contactKey: String, val fromCard: Boolean) : Overlay
+
+    /** Choose the contact to link [childKey] (a shortcut or an app) to. */
+    data class PickContact(val childKey: String) : Overlay
+
+    data class CustomLink(val contactKey: String, val fromCard: Boolean) : Overlay
+
+    data class PickPhoto(val contactKey: String) : Overlay
+}
+
+/** Routes the [overlay] state to the right dialog. */
+@Composable
+fun HomeOverlays(
+    overlay: Overlay?,
+    setOverlay: (Overlay?) -> Unit,
+    vm: AppListViewModel,
+    dir: Directory,
+) {
+    val dismiss = { setOverlay(null) }
+    when (overlay) {
+        null -> Unit
+        is Overlay.Menu -> ItemMenuDialog(overlay.item, dir, vm, setOverlay)
+        is Overlay.Card -> {
+            val contact = dir.contact(overlay.contactKey)
+            if (contact == null) dismiss() else ContactCardDialog(
+                contact = contact,
+                dir = dir,
+                vm = vm,
+                onDismiss = dismiss,
+                onLink = { setOverlay(Overlay.PickTarget(contact.key, fromCard = true)) },
+                onChoosePhoto = { setOverlay(Overlay.PickPhoto(contact.key)) },
+            )
+        }
+        is Overlay.PickTarget -> {
+            val contact = dir.contact(overlay.contactKey)
+            if (contact == null) dismiss() else {
+                val back = { setOverlay(if (overlay.fromCard) Overlay.Card(contact.key) else null) }
+                LinkPickerDialog(
+                    title = "Link to ${contact.name}",
+                    name = contact.name,
+                    rows = androidx.compose.runtime.remember(dir) { targetCandidates(dir, contact.key) },
+                    vm = vm,
+                    onPick = {
+                        vm.link(contact.key, it.key)
+                        vm.toast("Linked ${it.label} to ${contact.name}")
+                        back()
+                    },
+                    onDismiss = back,
+                    onCustom = { setOverlay(Overlay.CustomLink(contact.key, overlay.fromCard)) },
+                )
+            }
+        }
+        is Overlay.PickContact -> {
+            val label = dir.labelOf(overlay.childKey).orEmpty()
+            LinkPickerDialog(
+                title = "Link $label to…",
+                name = label,
+                rows = androidx.compose.runtime.remember(dir) { contactCandidates(dir, overlay.childKey) },
+                vm = vm,
+                onPick = {
+                    vm.link(it.key, overlay.childKey)
+                    vm.toast("Linked $label to ${it.label}")
+                    dismiss()
+                },
+                onDismiss = dismiss,
+            )
+        }
+        is Overlay.CustomLink -> {
+            val back = { setOverlay(if (overlay.fromCard) Overlay.Card(overlay.contactKey) else null) }
+            CustomLinkDialog(
+                vm = vm,
+                dir = dir,
+                onSave = { label, url, pkg ->
+                    vm.addCustomLink(overlay.contactKey, label, url, pkg)
+                    back()
+                },
+                onDismiss = back,
+            )
+        }
+        is Overlay.PickPhoto -> {
+            val contact = dir.contact(overlay.contactKey)
+            if (contact == null) dismiss() else PhotoChooserDialog(
+                contact = contact,
+                dir = dir,
+                vm = vm,
+                onChoose = {
+                    vm.setPhotoChoice(contact.key, it)
+                    setOverlay(Overlay.Card(contact.key))
+                },
+                onDismiss = { setOverlay(Overlay.Card(contact.key)) },
+            )
+        }
+    }
+}
+
+/** Long-press menu of a card, in the launcher's dialog style. */
+@Composable
+private fun ItemMenuDialog(
+    item: HomeItem,
+    dir: Directory,
+    vm: AppListViewModel,
+    setOverlay: (Overlay?) -> Unit,
+) {
+    val dismiss = { setOverlay(null) }
+    val links = dir.links
+    LauncherDialog(dismiss) {
+        DialogTitle(item.label)
+        Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+            when (item) {
+                is ContactItem -> {
+                    ActionRow(R.drawable.ic_link, "Link app or contact") {
+                        setOverlay(Overlay.PickTarget(item.contact.key, fromCard = false))
+                    }
+                    if (item.linkedCount > 0) {
+                        ActionRow(R.drawable.ic_close, "Unlink all (${item.linkedCount})") {
+                            vm.unlinkAll(item.contact.key)
+                            dismiss()
+                        }
+                    }
+                    ActionRow(R.drawable.ic_open_in_new, "Open in Contacts") {
+                        vm.startActivity(Intent(Intent.ACTION_VIEW, item.contact.lookupUri))
+                        dismiss()
+                    }
+                }
+                is AppItem, is ShortcutItem -> {
+                    val childKey = if (item is AppItem) item.app.linkKey else (item as ShortcutItem).shortcut.key
+                    val owner = links.primaryOf(childKey)
+                    val ownerName = owner?.let(dir::labelOf)
+                    ActionRow(
+                        R.drawable.ic_link,
+                        if (owner != null) "Linked contact: ${ownerName ?: "contact"}" else "Link to contact",
+                    ) {
+                        if (dir.contacts.isEmpty()) {
+                            vm.toast("Turn on Contacts in Settings to link")
+                            dismiss()
+                        } else {
+                            setOverlay(Overlay.PickContact(childKey))
+                        }
+                    }
+                    if (owner != null) {
+                        ActionRow(R.drawable.ic_close, "Unlink") {
+                            vm.unlink(childKey)
+                            dismiss()
+                        }
+                    }
+                    if (item is AppItem) {
+                        ActionRow(R.drawable.ic_info, "App info") {
+                            vm.openAppInfo(item.app)
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

@@ -2,6 +2,8 @@ package com.psyberition.indexium.data
 
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
@@ -193,6 +195,60 @@ class AppRepository(
     /** Cached icon if already loaded, for showing it immediately without a flash. */
     fun cachedIcon(entry: AppEntry): RenderedIcon? = iconCache.get(entry.key)
 
+    fun cachedIconByKey(key: String): RenderedIcon? = iconCache.get(key)
+
+    /** Icon size in pixels at the current "Large icons" setting. */
+    val iconSizePx: Int get() = config.sizePx
+
+    /**
+     * Renders a drawable that isn't an app icon (a shortcut's) with the icon style, cached under [key].
+     * [drawable] runs on the IO dispatcher.
+     */
+    suspend fun loadShaped(key: String, seed: Int, drawable: () -> Drawable?): RenderedIcon? {
+        iconCache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            iconCache.get(key) ?: run {
+                val cfg = config
+                val icon = drawable()?.let {
+                    runCatching { shaper.render(it, cfg.sizePx, cfg.style, seed) }.getOrNull()
+                }
+                if (icon != null && cfg === config) iconCache.put(key, icon)
+                icon
+            }
+        }
+    }
+
+    /** Caches an unshaped bitmap (contact photo, badge) under [key]. [bitmap] runs on the IO dispatcher. */
+    suspend fun loadPlain(key: String, bitmap: (sizePx: Int) -> Bitmap?): RenderedIcon? {
+        iconCache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            iconCache.get(key) ?: run {
+                val cfg = config
+                val icon = runCatching { bitmap(cfg.sizePx) }.getOrNull()?.let { RenderedIcon(it) }
+                if (icon != null && cfg === config) iconCache.put(key, icon)
+                icon
+            }
+        }
+    }
+
+    /** The plain launcher icon of the first activity of [packageName], e.g. as a corner badge. */
+    fun packageIconDrawable(packageName: String, user: UserHandle): Drawable? = runCatching {
+        launcherApps.getActivityList(packageName, user).firstOrNull()?.getBadgedIcon(densityDpi)
+    }.getOrNull()
+
+    fun openAppInfo(entry: AppEntry) {
+        runCatching { launcherApps.startAppDetailsActivity(entry.componentName, entry.user, null, null) }
+    }
+
+    /** Starts the launcher activity of [packageName] (for custom links that only name an app). */
+    fun launchPackage(packageName: String): Boolean = runCatching {
+        val info = launcherApps.profiles.firstNotNullOfOrNull { user ->
+            launcherApps.getActivityList(packageName, user).firstOrNull()?.let { it to user }
+        } ?: return false
+        launcherApps.startMainActivity(info.first.componentName, info.second, null, null)
+        true
+    }.getOrDefault(false)
+
     fun launch(entry: AppEntry) {
         runCatching {
             launcherApps.startMainActivity(entry.componentName, entry.user, null, null)
@@ -201,7 +257,7 @@ class AppRepository(
 
     private companion object {
         const val PREF_ICON_PACK = "icon_pack"
-        const val ICON_CACHE_SIZE = 256
+        const val ICON_CACHE_SIZE = 384
         const val PREF_ICON_LARGE = "icon_large"
         const val PREF_ICON_SHAPE = "icon_shape"
         const val PREF_ICON_FORCE = "icon_force"

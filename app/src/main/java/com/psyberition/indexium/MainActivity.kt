@@ -13,7 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
 import com.psyberition.indexium.ui.AppInfo
-import com.psyberition.indexium.ui.AppList
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.BottomBar
 import com.psyberition.indexium.ui.CardIconSize
@@ -40,6 +39,14 @@ import com.psyberition.indexium.ui.CreditsPage
 import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
+import com.psyberition.indexium.ui.HomeItem
+import com.psyberition.indexium.ui.HomeOverlays
+import com.psyberition.indexium.ui.ContactItem
+import com.psyberition.indexium.ui.AppItem
+import com.psyberition.indexium.ui.ShortcutItem
+import com.psyberition.indexium.ui.Overlay
+import com.psyberition.indexium.ui.ResultActions
+import com.psyberition.indexium.ui.ResultList
 import com.psyberition.indexium.ui.ListPageFrame
 import com.psyberition.indexium.ui.SettingId
 import com.psyberition.indexium.ui.SettingKind
@@ -69,9 +76,44 @@ class MainActivity : ComponentActivity() {
     private val roleRequest =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { resumeTick.intValue++ }
 
+    private val contactsPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                viewModel.setContactsEnabled(true)
+            } else {
+                viewModel.setContactsEnabled(false)
+                Toast.makeText(
+                    this,
+                    "Contacts stay off: Indexium needs permission to read your contacts",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+
+    /** Switches contacts search on (asking for READ_CONTACTS first if needed) or off. */
+    private fun toggleContacts() {
+        if (viewModel.contactsEnabled.value) {
+            viewModel.setContactsEnabled(false)
+        } else if (viewModel.hasContactsPermission()) {
+            viewModel.setContactsEnabled(true)
+        } else {
+            skipNextHomeReset = true
+            contactsPermission.launch(android.Manifest.permission.READ_CONTACTS)
+        }
+    }
+
+    private fun toggleShortcuts() {
+        val on = !viewModel.shortcutsEnabled.value
+        viewModel.setShortcutsEnabled(on)
+        if (on && !isDefaultLauncher()) {
+            Toast.makeText(this, "Shortcuts need Indexium to be your default launcher", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         keepSystemBarIconsLight()
+        viewModel.refreshSources()
         resumeTick.intValue++
         if (skipNextHomeReset) skipNextHomeReset = false else homeResetCount.intValue++
     }
@@ -207,6 +249,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { page = Page.Home },
                             onOpenCredits = { page = Page.Credits },
                             onSetDefault = ::openDefaultLauncherSettings,
+                            onToggleContacts = ::toggleContacts,
+                            onToggleShortcuts = ::toggleShortcuts,
                         )
                     }
                     Page.Credits -> {
@@ -233,17 +277,16 @@ private fun HomeScreen(
     iconLarge: Boolean,
     onOpenSettings: () -> Unit,
 ) {
-    val apps by viewModel.apps.collectAsState()
-    val gridState = rememberLazyGridState()
+    val directory by viewModel.directory.collectAsState()
+    val contactsOn by viewModel.contactsEnabled.collectAsState()
+    val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
+    val gridState = rememberLazyListState()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    var overlay by remember { mutableStateOf<Overlay?>(null) }
 
-    val filtered by remember(apps) {
-        derivedStateOf {
-            val q = query.trim()
-            if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
-        }
-    }
+    // Keyed on the query itself (not captured): every keystroke gets a fresh filter.
+    val results = remember(directory, query) { directory.results(query) }
 
     // Back clears the search first; otherwise it does nothing on the home screen.
     BackHandler {
@@ -255,28 +298,49 @@ private fun HomeScreen(
     // Any new query starts at the bottom of the (reversed) list, next to the search pill.
     LaunchedEffect(query) { gridState.scrollToItem(0) }
 
-    val cachedIcon = remember { viewModel::cachedIcon }
-    val loadIcon = remember { viewModel::loadIcon }
-    val launch = remember { viewModel::launch }
+    val activate: (HomeItem) -> Unit = remember(viewModel) {
+        { item ->
+            when (item) {
+                is AppItem -> viewModel.launch(item.app)
+                is ShortcutItem -> viewModel.launchShortcut(item.shortcut)
+                is ContactItem -> overlay = Overlay.Card(item.contact.key)
+            }
+        }
+    }
+    val actions = remember(viewModel) {
+        ResultActions(
+            cachedIcon = viewModel::cachedIcon,
+            loadIcon = viewModel::loadIcon,
+            cachedBadge = viewModel::cachedBadge,
+            loadBadge = viewModel::loadBadge,
+            onClick = activate,
+            onLongClick = { overlay = Overlay.Menu(it) },
+        )
+    }
+
+    HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
     ListPageFrame(
         bottomBar = {
             BottomBar(
                 query = query,
                 onQueryChange = onQueryChange,
-                onSearch = { filtered.firstOrNull()?.let(viewModel::launch) },
-                hint = "Search apps",
+                onSearch = { results.firstOrNull()?.let(activate) },
+                hint = when {
+                    contactsOn && shortcutsOn -> "Search everything"
+                    contactsOn -> "Search apps and contacts"
+                    shortcutsOn -> "Search apps and shortcuts"
+                    else -> "Search apps"
+                },
                 buttonIcon = R.drawable.ic_menu,
                 buttonDescription = "Settings",
                 onButton = onOpenSettings,
             )
         },
     ) { frost, padding ->
-        AppList(
-            apps = filtered,
-            cachedIcon = cachedIcon,
-            loadIcon = loadIcon,
-            onAppClick = launch,
+        ResultList(
+            items = results,
+            actions = actions,
             iconEpoch = iconEpoch,
             iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
             state = gridState,
@@ -299,19 +363,24 @@ private fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCredits: () -> Unit,
     onSetDefault: () -> Unit,
+    onToggleContacts: () -> Unit,
+    onToggleShortcuts: () -> Unit,
 ) {
     val context = LocalContext.current
     val style by viewModel.iconStyle.collectAsState()
+    val contactsOn by viewModel.contactsEnabled.collectAsState()
+    val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
+    val shortcutsAccess by viewModel.shortcutsAccess.collectAsState()
     val iconPack by viewModel.iconPack.collectAsState()
     val iconPackLabel = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } ?: "System icons" }
 
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
-    val gridState = rememberLazyGridState()
+    val gridState = rememberLazyListState()
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app) {
-        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, app)
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess) {
+        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess)
     }
     val visible = remember(all, query) { filterSettings(all, query) }
 
@@ -351,6 +420,8 @@ private fun SettingsScreen(
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
+                SettingId.Contacts -> onToggleContacts()
+                SettingId.Shortcuts -> onToggleShortcuts()
                 SettingId.About -> onOpenCredits()
             }
         },

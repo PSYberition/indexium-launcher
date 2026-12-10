@@ -16,6 +16,9 @@ data class AppEntry(
     val user: UserHandle,
 ) {
     val key: String = componentName.flattenToString() + "#" + user.hashCode()
+
+    /** Identifies this app in the link system (see [LinkState]). */
+    val linkKey: String = ItemKeys.APP + key
 }
 
 /** Alphabetical, case-insensitive; ties broken by component so the order is deterministic. */

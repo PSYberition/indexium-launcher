@@ -1,0 +1,235 @@
+package com.psyberition.indexium.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.psyberition.indexium.R
+import com.psyberition.indexium.data.IconShaper
+import com.psyberition.indexium.data.RenderedIcon
+import com.psyberition.indexium.data.ShortcutEntry
+
+/** The most lines a card title takes before it is cut off with an ellipsis. */
+const val CardTitleMaxLines = 3
+
+/** What the cards of the apps page need from the outside: pictures and taps. */
+@Stable
+class ResultActions(
+    val cachedIcon: (iconKey: String) -> RenderedIcon?,
+    val loadIcon: suspend (iconKey: String) -> RenderedIcon?,
+    val cachedBadge: (ShortcutEntry) -> RenderedIcon?,
+    val loadBadge: suspend (ShortcutEntry) -> RenderedIcon?,
+    val onClick: (HomeItem) -> Unit,
+    val onLongClick: (HomeItem) -> Unit,
+)
+
+/**
+ * The scrolling two-column list of results (apps, plus contacts and shortcuts while searching),
+ * laid out bottom-up and right to left by [BottomUpGrid] (item 1, the A, is bottom-right).
+ *
+ * Each result is a transparent rounded card (no fill; press ripple is clipped to the rounded shape).
+ * Outer-icon rule by column, regardless of order: left-column cards put the icon on the outer
+ * (left) edge with the label after it; right-column cards are mirrored, with the label
+ * right-aligned and the icon on the outer (right) edge. Titles take up to [CardTitleMaxLines] lines
+ * and the card grows to fit, keeping its icon vertically centred.
+ */
+@Composable
+fun ResultList(
+    items: List<HomeItem>,
+    actions: ResultActions,
+    iconEpoch: Int = 0,
+    iconSize: Dp = CardIconSize,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    state: LazyListState = rememberLazyListState(),
+) {
+    BottomUpGrid(
+        items = items,
+        key = { it.key },
+        modifier = modifier,
+        contentPadding = contentPadding,
+        state = state,
+    ) { item, iconOnRight ->
+        ResultCard(item, iconOnRight, iconSize, actions, iconEpoch)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ResultCard(
+    item: HomeItem,
+    iconOnRight: Boolean,
+    iconSize: Dp,
+    actions: ResultActions,
+    iconEpoch: Int,
+) {
+    val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
+    // "Full card": the card is filled with the icon's background colour; other shapes stay transparent.
+    val cardColor = icon?.cardColor
+    val labelColor = when {
+        cardColor == null -> CardTextColor
+        icon?.darkLabel == true -> Color(IconShaper.DARK_LABEL)
+        else -> Color.White
+    }
+    val haptics = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(CardCornerRadius)
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .then(if (cardColor != null) Modifier.background(Color(cardColor)) else Modifier)
+            .combinedClickable(
+                onClick = { actions.onClick(item) },
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    actions.onLongClick(item)
+                },
+            )
+            .heightIn(min = iconSize + CardInnerVerticalPadding * 2)
+            .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val label: @Composable (TextAlign) -> Unit = { align ->
+            CardLabel(item.label, align, labelColor, onCard = cardColor != null, Modifier.weight(1f))
+        }
+        if (iconOnRight) {
+            label(TextAlign.End)
+            Spacer(Modifier.width(CardIconLabelSpacing))
+            ItemIcon(item, icon, iconSize, badgeAtStart = true, actions, iconEpoch)
+        } else {
+            ItemIcon(item, icon, iconSize, badgeAtStart = false, actions, iconEpoch)
+            Spacer(Modifier.width(CardIconLabelSpacing))
+            label(TextAlign.Start)
+        }
+    }
+}
+
+@Composable
+private fun CardLabel(
+    label: String,
+    textAlign: TextAlign,
+    color: Color,
+    onCard: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = label,
+        modifier = modifier,
+        color = color,
+        // The shadow helps white labels over the wallpaper; on a solid card it only muddies them.
+        style = MaterialTheme.typography.bodyLarge.let { if (onCard) it else it.copy(shadow = LabelShadow) },
+        textAlign = textAlign,
+        maxLines = CardTitleMaxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun rememberRenderedIcon(
+    iconKey: String,
+    actions: ResultActions,
+    iconEpoch: Int,
+): State<RenderedIcon?> = produceState(
+    initialValue = actions.cachedIcon(iconKey),
+    iconKey, iconEpoch,
+) {
+    // After a pack or style change the old image stays until the new one is ready (no flicker).
+    val fresh = actions.cachedIcon(iconKey) ?: actions.loadIcon(iconKey)
+    if (fresh != null) value = fresh
+}
+
+/** The picture of a card, with the corner badge for shortcuts (their app) and linked contacts (a link). */
+@Composable
+private fun ItemIcon(
+    item: HomeItem,
+    icon: RenderedIcon?,
+    size: Dp,
+    badgeAtStart: Boolean,
+    actions: ResultActions,
+    iconEpoch: Int,
+) {
+    Box(Modifier.size(size)) {
+        if (icon != null) Image(bitmap = icon.image, contentDescription = null, modifier = Modifier.fillMaxSize())
+        // The badge sits on the corner towards the label, so the card edge never clips it.
+        val corner = Modifier
+            .align(if (badgeAtStart) Alignment.BottomStart else Alignment.BottomEnd)
+            .offset(x = if (badgeAtStart) (-4).dp else 4.dp, y = 4.dp)
+        when (item) {
+            is ShortcutItem -> AppBadge(item.shortcut, actions, iconEpoch, corner)
+            is ContactItem -> if (item.linkedCount > 0) LinkBadge(corner)
+            is AppItem -> Unit
+        }
+    }
+}
+
+private val BadgeSize = 20.dp
+
+@Composable
+private fun AppBadge(shortcut: ShortcutEntry, actions: ResultActions, iconEpoch: Int, modifier: Modifier) {
+    val badge by produceState(actions.cachedBadge(shortcut), shortcut.key, iconEpoch) {
+        value = actions.cachedBadge(shortcut) ?: actions.loadBadge(shortcut)
+    }
+    badge?.let {
+        Image(
+            bitmap = it.image,
+            contentDescription = null,
+            modifier = modifier.size(BadgeSize).clip(CircleShape).border(1.5.dp, BadgeRing, CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun LinkBadge(modifier: Modifier) {
+    Box(
+        modifier
+            .size(BadgeSize)
+            .clip(CircleShape)
+            .background(BadgeFill)
+            .border(1.5.dp, BadgeRing, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_link),
+            contentDescription = "Linked",
+            colorFilter = ColorFilter.tint(Color.White),
+            modifier = Modifier.size(12.dp),
+        )
+    }
+}
+
+private val BadgeRing = Color(0xFF16161A)
+private val BadgeFill = Color(0xFF3A3A44)

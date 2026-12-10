@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only requested when the user turns on Contacts search in Settings. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- Lets the launcher see MAIN/LAUNCHER activities on Android 11+ even before
          it is chosen as the default home app. -->
     <queries>
