@@ -170,6 +170,9 @@ class SearchRepository(
 
     fun contactAvatar(contact: ContactEntry, sizePx: Int) = contactsSource.avatar(contact, sizePx)
 
+    /** The contact's own photo, or null when it has none. */
+    fun contactPhoto(contact: ContactEntry): android.graphics.Bitmap? = contactsSource.photo(contact)
+
     fun shortcutIcon(entry: ShortcutEntry) = shortcutsSource.icon(entry)
 
     fun startShortcut(entry: ShortcutEntry) = shortcutsSource.start(entry)

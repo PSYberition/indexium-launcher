@@ -107,6 +107,7 @@ fun HistoryScreen(
                     actions = dockActions,
                     iconEpoch = iconEpoch,
                     onPick = ::runInSearchApp,
+                    onLongPress = { overlay = Overlay.SearchAppMenu(it.packageName) },
                 )
             } else FavoritesDock(
                 items = dockItems,
@@ -225,6 +226,7 @@ fun AppDrawerScreen(
                     viewModel.runAppSearch(app, query)
                     query = ""
                 },
+                onLongPress = { overlay = Overlay.SearchAppMenu(it.packageName) },
             )
         },
         bottomBar = {

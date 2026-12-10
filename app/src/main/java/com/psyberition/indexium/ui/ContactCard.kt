@@ -1,6 +1,12 @@
 package com.psyberition.indexium.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.psyberition.indexium.data.CallStep
+import com.psyberition.indexium.data.ContactCalls
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -75,6 +81,33 @@ fun ContactCardDialog(
         value = ContactDetails(phones, emails)
     }
 
+    // Direct calling: ACTION_CALL when CALL_PHONE is granted; otherwise ask once, and fall back to
+    // the dialer if it's denied. The number waiting for the permission result.
+    var pendingCall by remember(contact.key) { mutableStateOf<String?>(null) }
+    val callPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val number = pendingCall
+        pendingCall = null
+        if (number != null) {
+            when (ContactCalls.afterPermissionResult(granted)) {
+                CallStep.PlaceDirect -> vm.placeCall(contact, number)
+                else -> vm.openDialer(contact, number)
+            }
+            onDismiss()
+        }
+    }
+    /** Returns true when the card can close now (false while the permission dialog is up). */
+    fun call(number: String): Boolean = when (ContactCalls.onTap(vm.hasCallPermission())) {
+        CallStep.PlaceDirect -> {
+            vm.placeCall(contact, number)
+            true
+        }
+        else -> {
+            pendingCall = number
+            callPermission.launch(android.Manifest.permission.CALL_PHONE)
+            false
+        }
+    }
+
     LauncherDialog(onDismiss) {
         Column(
             Modifier
@@ -113,7 +146,7 @@ fun ContactCardDialog(
                     subtitle = phone.label,
                     actions = {
                         RoundIconButton(R.drawable.ic_call, "Call ${phone.number}", {
-                            if (vm.launchContactAction(contact, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.number, null)))) onDismiss()
+                            if (call(phone.number)) onDismiss()
                         })
                         Spacer(Modifier.width(8.dp))
                         RoundIconButton(R.drawable.ic_sms, "Message ${phone.number}", {

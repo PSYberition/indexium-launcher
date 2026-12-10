@@ -125,6 +125,13 @@ object SearchApps {
     fun enabledOnly(apps: List<SearchApp>, enabled: Set<String>): List<SearchApp> =
         apps.filter { it.packageName in enabled }
 
+    /**
+     * Removes [packageName] from the enabled search apps ("Remove from search" in the search apps
+     * bar's long-press menu). The saved default key is left alone: when it names a removed app,
+     * [defaultApp] on the remaining enabled apps falls back to the Google app, else the first one.
+     */
+    fun withoutSearchApp(enabled: Set<String>, packageName: String): Set<String> = enabled - packageName
+
     /** [apps] with the default app moved to the front (the search apps bar order). */
     fun defaultFirst(apps: List<SearchApp>, default: SearchApp?): List<SearchApp> {
         if (default == null) return apps

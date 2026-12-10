@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
+import com.psyberition.indexium.data.SearchApp
 
 /** Where a long-pressed card is: the menu offers different extras (remove from history, move in the dock). */
 enum class MenuSource { Grid, History, Dock }
@@ -36,6 +37,12 @@ sealed interface Overlay {
     data class CustomLink(val contactKey: String, val fromCard: Boolean) : Overlay
 
     data class PickPhoto(val contactKey: String) : Overlay
+
+    /** The long-press menu of a search app in the search apps bar (by package). */
+    data class SearchAppMenu(val packageName: String) : Overlay
+
+    /** The Settings > Search > "Search apps" picker, opened from the search apps bar's menu. */
+    data object SearchAppsSettings : Overlay
 }
 
 /** Routes the [overlay] state to the right dialog. */
@@ -49,6 +56,22 @@ fun HomeOverlays(
     val dismiss = { setOverlay(null) }
     when (overlay) {
         null -> Unit
+        is Overlay.SearchAppMenu -> {
+            val catalog by vm.searchApps.collectAsState()
+            val app = catalog.firstOrNull { it.packageName == overlay.packageName }
+            if (app == null) dismiss() else SearchAppMenuDialog(app, vm, setOverlay)
+        }
+        is Overlay.SearchAppsSettings -> {
+            val catalog = rememberSearchApps(vm)
+            val enabled = rememberEnabledSearchApps(vm)
+            SearchAppsDialog(
+                apps = catalog,
+                enabled = enabled,
+                vm = vm,
+                onToggle = { app, on -> vm.setSearchAppEnabled(app.packageName, on) },
+                onDismiss = dismiss,
+            )
+        }
         is Overlay.Menu -> ItemMenuDialog(overlay.item, overlay.source, dir, vm, setOverlay)
         is Overlay.Rename -> {
             val app = dir.app(overlay.appKey)
@@ -249,3 +272,36 @@ private fun ItemMenuDialog(
     }
 }
 
+
+/** Long-press menu of a search app in the search apps bar, in the app long-press menu's style. */
+@Composable
+private fun SearchAppMenuDialog(
+    app: SearchApp,
+    vm: AppListViewModel,
+    setOverlay: (Overlay?) -> Unit,
+) {
+    val dismiss = { setOverlay(null) }
+    val default = rememberDefaultSearchApp(vm)
+    LauncherDialog(dismiss) {
+        DialogTitle(app.label, alignEnd = true)
+        Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+            ActionRow(R.drawable.ic_close, "Remove from search") {
+                vm.removeSearchApp(app.packageName)
+                dismiss()
+            }
+            if (default?.packageName != app.packageName) {
+                ActionRow(R.drawable.ic_search, "Set as default search") {
+                    vm.setDefaultSearch(app.key)
+                    dismiss()
+                }
+            }
+            ActionRow(R.drawable.ic_apps, "Search apps settings…") {
+                setOverlay(Overlay.SearchAppsSettings)
+            }
+            ActionRow(R.drawable.ic_info, "App info") {
+                vm.openPackageInfo(app.packageName)
+                dismiss()
+            }
+        }
+    }
+}

@@ -116,13 +116,9 @@ private fun ResultCard(
     iconEpoch: Int,
 ) {
     val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
-    // "Full card": the card is filled with the icon's background colour; other shapes stay transparent.
-    val cardColor = icon?.cardColor
-    val labelColor = when {
-        cardColor == null -> CardTextColor
-        icon?.darkLabel == true -> Color(IconShaper.DARK_LABEL)
-        else -> Color.White
-    }
+    // "Colored cards": the card is filled with the icon's background colour (contacts: photo pastel
+    // or the surface style); otherwise transparent.
+    val (cardColor, labelColor) = cardFill(icon)
     val haptics = LocalHapticFeedback.current
     // Large corners only on the outer corners of the block of cards (see [cardCorners]); the card fill
     // and the press highlight both follow this shape.
@@ -132,7 +128,7 @@ private fun ResultCard(
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .then(if (cardColor != null) Modifier.background(Color(cardColor)) else Modifier)
+            .then(if (cardColor != null) Modifier.background(cardColor) else Modifier)
             .combinedClickable(
                 onClick = { actions.onClick(item) },
                 onLongClick = {

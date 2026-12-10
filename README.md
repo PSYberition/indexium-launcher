@@ -43,6 +43,22 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.4: search apps menu, contact card colours, direct calling, support link
+
+- **Search apps menu**: long-pressing an icon in the search apps bar (History and the app drawer)
+  opens a right-aligned menu with Remove from search, Set as default search (hidden for the current
+  default), Search apps settings… (opens the Search apps picker) and App info. Removing the default
+  falls back to the Google app, then the first enabled app.
+- **Contact card colours** (Colored cards): a contact with its own photo gets a light pastel from
+  the photo (Palette: light vibrant, then vibrant, dominant, light muted, muted, mixed halfway with
+  white) and a dark label. A contact without a photo uses the current surface style. A contact whose
+  picture is a linked app's icon keeps that app's card colour.
+- **Direct calling**: the contact card's call button places the call (ACTION_CALL) instead of only
+  filling in the dialer. CALL_PHONE is asked for on first use; if it is denied, the dialer opens with
+  the number filled in. The call is started in a new task, so hanging up returns to Indexium.
+- **Support / Donate**: a row on Credits & Info opens https://github.com/sponsors/PSYberition, and
+  `.github/FUNDING.yml` adds GitHub's Sponsor button (shown once the repo is public).
+
 ## 0.7.3: icon pack in the search apps bar, default music app, search bar corners
 
 - **Icon pack in the search apps bar**: search app icons go through the same pipeline as the grid

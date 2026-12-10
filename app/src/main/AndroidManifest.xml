@@ -7,6 +7,9 @@
     <!-- For the Uninstall action of an app's long-press menu (ACTION_DELETE). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Direct calling from the contact card's call button (ACTION_CALL); asked for on first use. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+
     <!-- Lets the launcher see MAIN/LAUNCHER activities on Android 11+ even before
          it is chosen as the default home app. -->
     <queries>

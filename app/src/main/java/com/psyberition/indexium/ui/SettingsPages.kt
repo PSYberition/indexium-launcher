@@ -1,5 +1,7 @@
 package com.psyberition.indexium.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -137,6 +140,8 @@ private fun Row2(
     }
 }
 
+private const val SPONSORS_URL = "https://github.com/sponsors/PSYberition"
+
 private val Libraries = listOf(
     "AndroidX Jetpack Compose (UI, Foundation, Material 3)" to "Apache License 2.0",
     "AndroidX Core KTX, Activity, Lifecycle" to "Apache License 2.0",
@@ -146,6 +151,7 @@ private val Libraries = listOf(
 
 @Composable
 fun CreditsPage(app: AppInfo, iconPackName: String?, onBack: () -> Unit) {
+    val context = LocalContext.current
     PageScaffold(title = "Credits & Info", onBack = onBack) {
         item {
             NavyCard {
@@ -153,6 +159,29 @@ fun CreditsPage(app: AppInfo, iconPackName: String?, onBack: () -> Unit) {
                 Row2("Package", app.packageName)
                 Row2("Made by PSYberition")
                 if (iconPackName != null) Row2("Icons", iconPackName)
+            }
+        }
+        item {
+            NavyCard {
+                Row2(
+                    "Support / Donate",
+                    "github.com/sponsors/PSYberition",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(SPONSORS_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                    trailing = {
+                        Image(
+                            painter = painterResource(R.drawable.ic_open_in_new),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Color.White),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
             }
         }
         item {

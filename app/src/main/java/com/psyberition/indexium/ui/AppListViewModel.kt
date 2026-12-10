@@ -139,6 +139,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val enabledSearchApps: StateFlow<Set<String>?> = repository.enabledSearchApps
     fun setSearchAppEnabled(packageName: String, enabled: Boolean) = repository.setSearchAppEnabled(packageName, enabled)
 
+    /** "Remove from search": turns [packageName] off in the Search apps set (the bar updates live). */
+    fun removeSearchApp(packageName: String) =
+        repository.setSearchAppEnabled(packageName, false)
+
     private val _searchApps = MutableStateFlow<List<SearchApp>>(emptyList())
 
     /** Installed apps that can run a text search, re-read whenever the launcher resumes. */
@@ -218,11 +222,32 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     fun removeFromHistory(key: String) = historyStore.remove(key, directory.value.links)
 
+    /** True when CALL_PHONE is granted, so the contact card's call button can place the call directly. */
+    fun hasCallPermission(): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(getApplication(), android.Manifest.permission.CALL_PHONE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Places a call to [number] directly (ACTION_CALL, needs CALL_PHONE). The in-call screen opens in
+     * the phone app's own task, so hanging up returns to Indexium. False if it couldn't start.
+     */
+    fun placeCall(contact: ContactEntry, number: String): Boolean =
+        launchContactAction(contact, Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)))
+
+    /** Opens the dialer with [number] filled in (ACTION_DIAL), the fallback when CALL_PHONE is denied. */
+    fun openDialer(contact: ContactEntry, number: String): Boolean =
+        launchContactAction(contact, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
     /** Starts [intent] for [contact] (call, message, email, open in Contacts) and records the launch if it worked. */
     fun launchContactAction(contact: ContactEntry, intent: Intent): Boolean =
         startActivity(intent).also { if (it) recordLaunch(contact.key) }
 
     fun openAppInfo(entry: AppEntry) = repository.openAppInfo(entry)
+
+    /** The system App info screen of [packageName] (search apps bar menu). */
+    fun openPackageInfo(packageName: String) {
+        if (!repository.openPackageInfo(packageName)) toast("Couldn't open App info")
+    }
 
     /** False for system apps that can't be removed (and for Indexium itself). */
     fun canUninstall(entry: AppEntry): Boolean = repository.canUninstall(entry)
@@ -298,7 +323,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
             return repository.loadShaped(s.key, s.packageName.hashCode()) { search.shortcutIcon(s) }
         }
         dir.contact(iconKey)?.let { c ->
-            return repository.loadPlain(c.key) { size -> search.contactAvatar(c, size) }
+            return repository.loadContactIcon(c.key, c, search::contactPhoto) { size -> search.contactAvatar(c, size) }
         }
         dir.custom(iconKey)?.openWithPackage?.let { pkg ->
             return repository.loadPlain(iconKey) { size ->

@@ -105,6 +105,11 @@ class RenderedIcon(
     val cardColor: Int? = null,
     /** Use a dark label on [cardColor] (false = light label). */
     val darkLabel: Boolean = false,
+    /**
+     * How a contact card is filled in "Colored cards" mode (photo pastel or surface style); null for
+     * anything that isn't a contact.
+     */
+    val contactFill: ContactCardFill? = null,
 ) {
     /** Wrapped once when rendered (off the main thread), not on every recomposition. */
     val image: ImageBitmap = bitmap.asImageBitmap()

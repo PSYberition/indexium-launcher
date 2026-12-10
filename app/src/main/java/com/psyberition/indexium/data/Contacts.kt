@@ -112,14 +112,17 @@ class ContactsSource(private val context: Context) {
      * or an initial on a colour when the contact has none.
      */
     fun avatar(contact: ContactEntry, sizePx: Int, highRes: Boolean = false): Bitmap {
-        val photo = runCatching {
-            ContactsContract.Contacts.openContactPhotoInputStream(resolver, contact.lookupUri, highRes)?.use {
-                BitmapFactory.decodeStream(it)
-            }
-        }.getOrNull()
+        val photo = photo(contact, highRes)
         if (photo != null) return circleCrop(photo, sizePx)
         return initialAvatar(contact.name, sizePx)
     }
+
+    /** The contact's own photo, or null when it has none (the avatar then shows an initial). */
+    fun photo(contact: ContactEntry, highRes: Boolean = false): Bitmap? = runCatching {
+        ContactsContract.Contacts.openContactPhotoInputStream(resolver, contact.lookupUri, highRes)?.use {
+            BitmapFactory.decodeStream(it)
+        }
+    }.getOrNull()
 
     private fun circleCrop(src: Bitmap, sizePx: Int): Bitmap {
         val side = minOf(src.width, src.height)

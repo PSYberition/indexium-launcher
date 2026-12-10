@@ -373,6 +373,32 @@ class AppRepository(
         }
     }
 
+    /**
+     * A contact's avatar (photo or initial) for the grid, history and dock. In "Colored cards" mode it
+     * also carries the contact card fill: a pastel from the contact's own photo (Palette), or the
+     * surface style when the contact has no photo. Cached under [key].
+     */
+    suspend fun loadContactIcon(key: String, contact: ContactEntry, photo: (ContactEntry) -> Bitmap?, avatar: (sizePx: Int) -> Bitmap): RenderedIcon? {
+        iconCache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            iconCache.get(key) ?: run {
+                val cfg = config
+                val icon = runCatching {
+                    val avatar = avatar(cfg.sizePx)
+                    val fill = if (!cfg.style.coloredCards) null else contactCardFill(
+                        photo(contact)?.let { own ->
+                            val small = Bitmap.createScaledBitmap(own, 96, 96, true)
+                            ContactCardColors.fromPhoto(small).also { if (small !== own) small.recycle() }
+                        },
+                    )
+                    RenderedIcon(avatar, contactFill = fill)
+                }.getOrNull()
+                if (icon != null && cfg === config) iconCache.put(key, icon)
+                icon
+            }
+        }
+    }
+
     /** Caches an unshaped bitmap (contact photo, badge) under [key]. [bitmap] runs on the IO dispatcher. */
     suspend fun loadPlain(key: String, bitmap: (sizePx: Int) -> Bitmap?): RenderedIcon? {
         iconCache.get(key)?.let { return it }
@@ -438,6 +464,15 @@ class AppRepository(
     fun openAppInfo(entry: AppEntry) {
         runCatching { launcherApps.startAppDetailsActivity(entry.componentName, entry.user, null, null) }
     }
+
+    /** Opens the system App info screen of [packageName]. */
+    fun openPackageInfo(packageName: String): Boolean = runCatching {
+        appContext.startActivity(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    }.getOrDefault(false)
 
     /**
      * Whether the system would let the user uninstall [entry]: not a system app (unless it has been

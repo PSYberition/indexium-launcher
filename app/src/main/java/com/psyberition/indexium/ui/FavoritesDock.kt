@@ -171,14 +171,14 @@ private fun DockSlot(
     content: @Composable () -> Unit,
 ) {
     val icon by rememberRenderedIcon(iconKey, actions, iconEpoch)
-    val cardColor = icon?.cardColor
+    val cardColor = cardFill(icon).fill
     val haptics = LocalHapticFeedback.current
     val shape = remember(corners) { corners.toShape() }
     Box(
         modifier = modifier
             .height(height)
             .clip(shape)
-            .then(if (cardColor != null) Modifier.background(Color(cardColor)) else Modifier)
+            .then(if (cardColor != null) Modifier.background(cardColor) else Modifier)
             .semantics { contentDescription = label }
             .combinedClickable(
                 onClick = onClick,
@@ -210,6 +210,7 @@ fun SearchAppsBar(
     iconEpoch: Int,
     onPick: (SearchApp) -> Unit,
     modifier: Modifier = Modifier,
+    onLongPress: ((SearchApp) -> Unit)? = null,
 ) {
     IconDockRow(
         count = apps.size,
@@ -218,7 +219,7 @@ fun SearchAppsBar(
         iconKey = { apps[it].iconKey() },
         label = { "Search in ${apps[it].label}" },
         onClick = { onPick(apps[it]) },
-        onLongClick = null,
+        onLongClick = onLongPress?.let { l -> { i: Int -> l(apps[i]) } },
         actions = actions,
         iconEpoch = iconEpoch,
         modifier = modifier,

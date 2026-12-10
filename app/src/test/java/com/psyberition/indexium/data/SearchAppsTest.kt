@@ -192,4 +192,28 @@ class SearchAppsTest {
         assertEquals(listOf("a.Launcher", "b.Launch"), SearchApps.iconLookupClasses(listOf("a.Launcher"), "b.Launch"))
         assertTrue(SearchApps.iconLookupClasses(emptyList()).isEmpty())
     }
+
+    // Search apps bar long-press menu (0.7.4)
+    @Test fun removeFromSearchTurnsTheAppOffAndKeepsTheOthers() {
+        val enabled = setOf(google.packageName, maps.packageName, spotify.packageName)
+        assertEquals(setOf(google.packageName, spotify.packageName), SearchApps.withoutSearchApp(enabled, maps.packageName))
+        assertEquals(enabled, SearchApps.withoutSearchApp(enabled, "com.not.enabled"))
+    }
+
+    @Test fun removingTheDefaultFallsBackToGoogleThenTheFirstEnabledApp() {
+        val all = listOf(google, maps, spotify)
+        val enabled = setOf(google.packageName, maps.packageName, spotify.packageName)
+        val afterSpotify = SearchApps.withoutSearchApp(enabled, spotify.packageName)
+        assertEquals(google, SearchApps.defaultApp(SearchApps.enabledOnly(all, afterSpotify), spotify.key))
+        val afterGoogle = SearchApps.withoutSearchApp(afterSpotify, google.packageName)
+        assertEquals(maps, SearchApps.defaultApp(SearchApps.enabledOnly(all, afterGoogle), google.key))
+    }
+
+    @Test fun setAsDefaultMovesTheAppToTheFrontOfTheBar() {
+        val all = listOf(google, maps, spotify)
+        val enabled = SearchApps.enabledOnly(all, setOf(google.packageName, maps.packageName, spotify.packageName))
+        val default = SearchApps.defaultApp(enabled, spotify.key)
+        assertEquals(spotify, default)
+        assertEquals(listOf(spotify, google, maps), SearchApps.defaultFirst(enabled, default))
+    }
 }
