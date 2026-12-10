@@ -1,9 +1,12 @@
 package com.psyberition.indexium.data
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.UserHandle
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
@@ -239,6 +242,28 @@ class AppRepository(
     fun openAppInfo(entry: AppEntry) {
         runCatching { launcherApps.startAppDetailsActivity(entry.componentName, entry.user, null, null) }
     }
+
+    /**
+     * Whether the system would let the user uninstall [entry]: not a system app (unless it has been
+     * updated, when "uninstall" removes the update) and not Indexium itself.
+     */
+    fun canUninstall(entry: AppEntry): Boolean = runCatching {
+        val pkg = entry.componentName.packageName
+        if (pkg == appContext.packageName) return false
+        val flags = launcherApps.getApplicationInfo(pkg, 0, entry.user)?.flags ?: return false
+        val system = flags and ApplicationInfo.FLAG_SYSTEM != 0
+        val updatedSystem = flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+        !system || updatedSystem
+    }.getOrDefault(false)
+
+    /** Starts the system uninstall flow for [entry] (in its own profile). False if it couldn't start. */
+    fun uninstall(entry: AppEntry): Boolean = runCatching {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.componentName.packageName, null))
+            .putExtra(Intent.EXTRA_USER, entry.user)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+        true
+    }.getOrDefault(false)
 
     /** Starts the launcher activity of [packageName] (for custom links that only name an app). */
     fun launchPackage(packageName: String): Boolean = runCatching {

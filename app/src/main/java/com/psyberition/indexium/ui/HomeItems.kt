@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.psyberition.indexium.data.AppEntry
 import com.psyberition.indexium.data.ContactEntry
 import com.psyberition.indexium.data.CustomLink
+import com.psyberition.indexium.data.History
 import com.psyberition.indexium.data.ItemKeys
 import com.psyberition.indexium.data.LinkState
 import com.psyberition.indexium.data.ShortcutEntry
@@ -17,6 +18,9 @@ sealed interface HomeItem {
 
     /** Identifies the picture to load (see [AppListViewModel.loadIcon]). */
     val iconKey: String
+
+    /** The key this item is stored under in the launch history. */
+    val historyKey: String
 }
 
 @Immutable
@@ -24,6 +28,7 @@ data class AppItem(val app: AppEntry) : HomeItem {
     override val key get() = app.key
     override val label get() = app.label
     override val iconKey get() = app.linkKey
+    override val historyKey get() = app.linkKey
 }
 
 /**
@@ -35,6 +40,7 @@ data class ContactItem(val contact: ContactEntry, val linkedCount: Int, val icon
     override val key get() = contact.key
     override val label get() = contact.name
     override val iconKey get() = iconSource ?: contact.key
+    override val historyKey get() = contact.key
 }
 
 @Immutable
@@ -42,6 +48,7 @@ class ShortcutItem(val shortcut: ShortcutEntry) : HomeItem {
     override val key get() = shortcut.key
     override val label get() = shortcut.label
     override val iconKey get() = shortcut.key
+    override val historyKey get() = shortcut.key
     override fun equals(other: Any?) = other is ShortcutItem && other.shortcut === shortcut
     override fun hashCode() = shortcut.key.hashCode()
 }
@@ -76,6 +83,24 @@ class Directory(
         val choice = links.photoChoice[contact.key]?.takeIf { labelOf(it) != null }
         return ContactItem(contact, kids.size, choice)
     }
+
+    /**
+     * The history page: [stored] launch keys as cards, most recent first. Entries are folded into
+     * their linked contact, and anything that can't be found right now (an uninstalled app, a
+     * contact or shortcut source that is switched off) is skipped without being forgotten.
+     */
+    fun history(stored: List<String>): List<HomeItem> =
+        History.visibleKeys(stored, links).mapNotNull { key ->
+            when {
+                ItemKeys.isContact(key) -> contact(key)?.let(::contactItem)
+                ItemKeys.isShortcut(key) -> shortcut(key)?.let(::ShortcutItem)
+                else -> app(key)?.let(::AppItem)
+            }
+        }
+
+    /** Apps only, for the app drawer: a blank query lists them all. */
+    fun appResults(query: String): List<HomeItem> =
+        if (query.isBlank()) apps.map(::AppItem) else filterByLabel(apps, query, { it.label }).map(::AppItem)
 
     /**
      * The results for [query]. A blank query shows just the apps. Otherwise apps, then contacts,

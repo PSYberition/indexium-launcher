@@ -11,7 +11,7 @@ import com.psyberition.indexium.R
 /** The dialog currently open over the apps page, if any. [fromCard] returns to the contact card afterwards. */
 sealed interface Overlay {
     /** The long-press menu of a card. */
-    data class Menu(val item: HomeItem) : Overlay
+    data class Menu(val item: HomeItem, val fromHistory: Boolean = false) : Overlay
 
     /** A contact's mini card. */
     data class Card(val contactKey: String) : Overlay
@@ -38,7 +38,7 @@ fun HomeOverlays(
     val dismiss = { setOverlay(null) }
     when (overlay) {
         null -> Unit
-        is Overlay.Menu -> ItemMenuDialog(overlay.item, dir, vm, setOverlay)
+        is Overlay.Menu -> ItemMenuDialog(overlay.item, overlay.fromHistory, dir, vm, setOverlay)
         is Overlay.Card -> {
             val contact = dir.contact(overlay.contactKey)
             if (contact == null) dismiss() else ContactCardDialog(
@@ -116,6 +116,7 @@ fun HomeOverlays(
 @Composable
 private fun ItemMenuDialog(
     item: HomeItem,
+    fromHistory: Boolean,
     dir: Directory,
     vm: AppListViewModel,
     setOverlay: (Overlay?) -> Unit,
@@ -125,6 +126,12 @@ private fun ItemMenuDialog(
     LauncherDialog(dismiss) {
         DialogTitle(item.label)
         Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp)) {
+            if (fromHistory) {
+                ActionRow(R.drawable.ic_close, "Remove from history") {
+                    vm.removeFromHistory(item.historyKey)
+                    dismiss()
+                }
+            }
             when (item) {
                 is ContactItem -> {
                     ActionRow(R.drawable.ic_link, "Link app or contact") {
@@ -137,12 +144,24 @@ private fun ItemMenuDialog(
                         }
                     }
                     ActionRow(R.drawable.ic_open_in_new, "Open in Contacts") {
-                        vm.startActivity(Intent(Intent.ACTION_VIEW, item.contact.lookupUri))
+                        vm.launchContactAction(item.contact, Intent(Intent.ACTION_VIEW, item.contact.lookupUri))
                         dismiss()
                     }
                 }
-                is AppItem, is ShortcutItem -> {
-                    val childKey = if (item is AppItem) item.app.linkKey else (item as ShortcutItem).shortcut.key
+                is AppItem -> {
+                    ActionRow(R.drawable.ic_info, "App info") {
+                        vm.openAppInfo(item.app)
+                        dismiss()
+                    }
+                    if (androidx.compose.runtime.remember(item.app) { vm.canUninstall(item.app) }) {
+                        ActionRow(R.drawable.ic_delete, "Uninstall") {
+                            vm.uninstall(item.app)
+                            dismiss()
+                        }
+                    }
+                }
+                is ShortcutItem -> {
+                    val childKey = item.shortcut.key
                     val owner = links.primaryOf(childKey)
                     val ownerName = owner?.let(dir::labelOf)
                     ActionRow(
@@ -159,12 +178,6 @@ private fun ItemMenuDialog(
                     if (owner != null) {
                         ActionRow(R.drawable.ic_close, "Unlink") {
                             vm.unlink(childKey)
-                            dismiss()
-                        }
-                    }
-                    if (item is AppItem) {
-                        ActionRow(R.drawable.ic_info, "App info") {
-                            vm.openAppInfo(item.app)
                             dismiss()
                         }
                     }

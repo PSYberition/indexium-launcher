@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -130,7 +130,7 @@ fun buildSettingEntries(
     ),
     SettingEntry(
         SettingId.Shortcuts, "App shortcuts", SettingKind.Toggle,
-        subtitle = if (shortcutsEnabled && !shortcutsAccess) "Needs Indexium as default launcher" else "Chats and actions inside apps",
+        subtitle = if (shortcutsEnabled && !shortcutsAccess) "Needs default launcher" else "Chats and actions inside apps",
         keywords = "search shortcuts discord dm chats actions link",
         checked = shortcutsEnabled,
     ),
@@ -156,7 +156,6 @@ fun filterSettings(all: List<SettingEntry>, query: String): List<SettingEntry> {
 }
 
 private val FullSpan: (SettingEntry) -> Boolean = { it.kind == SettingKind.Header }
-private val SettingMinHeight = CardIconSize + CardInnerVerticalPadding * 2
 private val GlyphSlot = CardIconSize
 private val SubtitleColor = Color.White.copy(alpha = 0.72f)
 
@@ -203,10 +202,10 @@ private fun SectionHeader(title: String) {
 private fun SettingCard(entry: SettingEntry, glyphOnRight: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .height(cardHeight(CardIconSize))
             .clip(RoundedCornerShape(CardCornerRadius))
             .clickable(onClick = onClick)
-            .heightIn(min = SettingMinHeight)
             .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -242,7 +241,7 @@ private fun SettingText(entry: SettingEntry, align: TextAlign, modifier: Modifie
                 color = SubtitleColor,
                 style = MaterialTheme.typography.bodySmall.copy(shadow = LabelShadow),
                 textAlign = align,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

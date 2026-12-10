@@ -4,6 +4,9 @@
     <!-- Only requested when the user turns on Contacts search in Settings. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- For the Uninstall action of an app's long-press menu (ACTION_DELETE). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Lets the launcher see MAIN/LAUNCHER activities on Android 11+ even before
          it is chosen as the default home app. -->
     <queries>

@@ -2,14 +2,10 @@ package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,16 +27,15 @@ import androidx.compose.ui.unit.dp
  * and so on upward. A trailing odd item sits alone in the right column of the top row.
  *
  * Implemented as a reversed [LazyColumn] of rows (first row anchored at the bottom, initial scroll
- * at the bottom). Each row is two equal-width cells that share the row's height: the taller
- * card (a 3-line title) sets it and its neighbour stretches to match, so rows never go ragged and
- * filled cards line up. A card draws into its whole cell (see [itemContent]).
+ * at the bottom). Each row is two equal-width cells; every card has the same fixed height
+ * (see [cardHeight]), so rows are always even.
  *
  * Items for which [fullSpan] is true take a whole row (headers). They end the row being filled, so
  * a lone item before one sits in the right column.
  *
  * [itemContent] gets whether the item is in the right column, so cards can mirror: the outer-icon
  * rule is that left-column cards put the icon on the left and right-column cards on the right.
- * It should fill the size it is given (`Modifier.fillMaxSize()`).
+ * It should fill the width it is given and set its own fixed height.
  */
 @Composable
 fun <T : Any> BottomUpGrid(
@@ -75,20 +70,15 @@ fun <T : Any> BottomUpGrid(
             when (val row = rows[index]) {
                 is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false) }
                 is GridRow.Pair<T> -> Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CardSpacing),
                 ) {
-                    Cell(Modifier.weight(1f)) { row.left?.let { itemContent(it, false) } }
-                    Cell(Modifier.weight(1f)) { itemContent(row.right, true) }
+                    Box(Modifier.weight(1f)) { row.left?.let { itemContent(it, false) } }
+                    Box(Modifier.weight(1f)) { itemContent(row.right, true) }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Cell(modifier: Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxHeight()) { content() }
 }
 
 /** A row of the list: one full-width item, or a right item with an optional left neighbour. */

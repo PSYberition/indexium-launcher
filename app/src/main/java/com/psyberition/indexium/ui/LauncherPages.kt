@@ -1,0 +1,201 @@
+package com.psyberition.indexium.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.psyberition.indexium.R
+
+/**
+ * The launcher's main screen: recent launches (apps, contacts, shortcuts), most recent at the
+ * bottom right. The search pill does the full search (apps plus contacts and shortcuts when
+ * enabled); while a query is typed the results replace the history and hug the bottom.
+ *
+ * The round button opens the app drawer on tap and Settings on long-press.
+ */
+@Composable
+fun HistoryScreen(
+    viewModel: AppListViewModel,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    resetTick: Int,
+    iconEpoch: Int,
+    iconLarge: Boolean,
+    onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val directory by viewModel.directory.collectAsState()
+    val history by viewModel.history.collectAsState()
+    val contactsOn by viewModel.contactsEnabled.collectAsState()
+    val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
+    val gridState = rememberLazyListState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var overlay by remember { mutableStateOf<Overlay?>(null) }
+
+    val searching = query.isNotBlank()
+    val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
+    val items = if (searching) searchResults else history.items
+
+    // Back clears the search; with nothing to clear it does nothing (this is the home screen).
+    BackHandler {
+        if (query.isNotEmpty()) onQueryChange("")
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
+
+    // A new query, or coming back to the launcher, starts at the bottom next to the search pill.
+    LaunchedEffect(query, resetTick) { gridState.scrollToItem(0) }
+
+    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, fromHistory = !searching)
+    HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
+
+    ListPageFrame(
+        bottomBar = {
+            BottomBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = { items.firstOrNull()?.let(actions.onClick) },
+                hint = when {
+                    contactsOn && shortcutsOn -> "Search everything"
+                    contactsOn -> "Search apps and contacts"
+                    shortcutsOn -> "Search apps and shortcuts"
+                    else -> "Search apps"
+                },
+                buttonIcon = R.drawable.ic_apps,
+                buttonDescription = "App drawer (hold for Settings)",
+                onButton = onOpenDrawer,
+                onButtonLongClick = onOpenSettings,
+            )
+        },
+    ) { frost, padding ->
+        Box(Modifier.fillMaxSize()) {
+            ResultList(
+                items = items,
+                actions = actions,
+                iconEpoch = iconEpoch,
+                iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
+                state = gridState,
+                modifier = frost,
+                contentPadding = padding,
+            )
+            if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
+        }
+    }
+}
+
+/** A quiet hint above the search pill while there is nothing in the history yet. */
+@Composable
+private fun EmptyHistory(modifier: Modifier, padding: PaddingValues) {
+    Text(
+        text = "Nothing launched yet.\nApps, contacts and shortcuts you open will show up here.",
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 32.dp, end = 32.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+        color = Color.White.copy(alpha = 0.55f),
+        style = MaterialTheme.typography.bodyMedium.copy(shadow = LabelShadow),
+        textAlign = TextAlign.Center,
+    )
+}
+
+/**
+ * The app drawer: every app, alphabetical, bottom-up. The search only looks at apps. The round
+ * button (and system Back) returns to the history page.
+ */
+@Composable
+fun AppDrawerScreen(
+    viewModel: AppListViewModel,
+    iconEpoch: Int,
+    iconLarge: Boolean,
+    onBack: () -> Unit,
+) {
+    val directory by viewModel.directory.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    val gridState = rememberLazyListState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var overlay by remember { mutableStateOf<Overlay?>(null) }
+
+    val items = remember(directory, query) { directory.appResults(query) }
+
+    val back = {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        onBack()
+    }
+    BackHandler(onBack = back)
+    LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, fromHistory = false)
+    HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
+
+    ListPageFrame(
+        bottomBar = {
+            BottomBar(
+                query = query,
+                onQueryChange = { query = it },
+                onSearch = { items.firstOrNull()?.let(actions.onClick) },
+                hint = "Search apps",
+                buttonIcon = R.drawable.ic_back,
+                buttonDescription = "Back",
+                onButton = back,
+            )
+        },
+    ) { frost, padding ->
+        ResultList(
+            items = items,
+            actions = actions,
+            iconEpoch = iconEpoch,
+            iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
+            state = gridState,
+            modifier = frost,
+            contentPadding = padding,
+        )
+    }
+}
+
+/** Taps and long-presses of result cards, shared by the history page and the drawer. */
+@Composable
+private fun rememberResultActions(
+    vm: AppListViewModel,
+    setOverlay: (Overlay?) -> Unit,
+    fromHistory: Boolean,
+): ResultActions {
+    val currentSetOverlay by androidx.compose.runtime.rememberUpdatedState(setOverlay)
+    return remember(vm, fromHistory) {
+        ResultActions(
+            cachedIcon = vm::cachedIcon,
+            loadIcon = vm::loadIcon,
+            cachedBadge = vm::cachedBadge,
+            loadBadge = vm::loadBadge,
+            onClick = { item ->
+                when (item) {
+                    is AppItem -> vm.launch(item.app)
+                    is ShortcutItem -> vm.launchShortcut(item.shortcut)
+                    is ContactItem -> currentSetOverlay(Overlay.Card(item.contact.key))
+                }
+            },
+            onLongClick = { currentSetOverlay(Overlay.Menu(it, fromHistory)) },
+        )
+    }
+}

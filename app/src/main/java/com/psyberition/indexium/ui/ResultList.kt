@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -44,7 +46,19 @@ import com.psyberition.indexium.data.RenderedIcon
 import com.psyberition.indexium.data.ShortcutEntry
 
 /** The most lines a card title takes before it is cut off with an ellipsis. */
-const val CardTitleMaxLines = 3
+const val CardTitleMaxLines = 2
+
+/**
+ * The one height of every card: room for [CardTitleMaxLines] lines of title or the icon (whichever
+ * is taller), plus the inner padding. It follows the font scale, so two lines always fit.
+ */
+@Composable
+fun cardHeight(iconSize: Dp): Dp {
+    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+    val density = LocalDensity.current
+    val text = with(density) { (lineHeight * CardTitleMaxLines).toDp() }
+    return maxOf(iconSize, text) + CardInnerVerticalPadding * 2
+}
 
 /** What the cards of the apps page need from the outside: pictures and taps. */
 @Stable
@@ -65,7 +79,7 @@ class ResultActions(
  * Outer-icon rule by column, regardless of order: left-column cards put the icon on the outer
  * (left) edge with the label after it; right-column cards are mirrored, with the label
  * right-aligned and the icon on the outer (right) edge. Titles take up to [CardTitleMaxLines] lines
- * and the card grows to fit, keeping its icon vertically centred.
+ * (then an ellipsis) in a card of fixed height, with the icon vertically centred.
  */
 @Composable
 fun ResultList(
@@ -77,6 +91,7 @@ fun ResultList(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
 ) {
+    val height = cardHeight(iconSize)
     BottomUpGrid(
         items = items,
         key = { it.key },
@@ -84,7 +99,7 @@ fun ResultList(
         contentPadding = contentPadding,
         state = state,
     ) { item, iconOnRight ->
-        ResultCard(item, iconOnRight, iconSize, actions, iconEpoch)
+        ResultCard(item, iconOnRight, iconSize, height, actions, iconEpoch)
     }
 }
 
@@ -94,6 +109,7 @@ private fun ResultCard(
     item: HomeItem,
     iconOnRight: Boolean,
     iconSize: Dp,
+    height: Dp,
     actions: ResultActions,
     iconEpoch: Int,
 ) {
@@ -109,7 +125,8 @@ private fun ResultCard(
     val shape = RoundedCornerShape(CardCornerRadius)
     Row(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .height(height)
             .clip(shape)
             .then(if (cardColor != null) Modifier.background(Color(cardColor)) else Modifier)
             .combinedClickable(
@@ -119,7 +136,6 @@ private fun ResultCard(
                     actions.onLongClick(item)
                 },
             )
-            .heightIn(min = iconSize + CardInnerVerticalPadding * 2)
             .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {

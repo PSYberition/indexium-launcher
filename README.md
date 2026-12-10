@@ -2,9 +2,18 @@
 
 A minimal Android home-screen launcher, written from scratch in Kotlin with Jetpack Compose (Material 3).
 
-**v0** is just an app list: a scrolling, alphabetical list of every launchable app (across all
-profiles), with icon and label. Tap a row to open the app. There is no settings menu. The list is
-meant to become the app drawer inside a larger home layout later.
+The launcher has four pages, all over the wallpaper with the same bottom-up, two-column card grid
+(item 1 bottom-right, outer icons, fixed-height cards with titles up to two lines) and a bottom
+search pill with a round button:
+
+| Page | What it is | Round button |
+|---|---|---|
+| **History** (home) | Recently launched apps, contacts and shortcuts, newest at the bottom right. The search does the full search (apps, plus contacts and shortcuts when enabled) and replaces the history while you type. | Tap: app drawer. Long-press: Settings |
+| **App drawer** | Every app, A at the bottom right. Searches apps only. | Back to History (so does system Back) |
+| **Settings** | Reload, default launcher, icon pack / size / shape, contacts and shortcuts search, about. Own search. | Back to History |
+| **Credits & Info** | Version, package id, licenses. | Back to Settings |
+
+Pressing Home (or coming back to the launcher) returns to History and clears the search.
 
 ## Layout
 
@@ -13,8 +22,9 @@ meant to become the app drawer inside a larger home layout later.
 | `app/.../MainActivity.kt` | HOME activity (MAIN + HOME + DEFAULT + LAUNCHER); edge-to-edge; back does nothing |
 | `app/.../data/AppEntry.kt` | One launchable app (label, component, user/profile) and the alphabetical sort |
 | `app/.../data/AppRepository.kt` | Data layer: loads apps via `LauncherApps`, refreshes on package changes, icon cache |
-| `app/.../ui/AppListViewModel.kt` | ViewModel exposing the app list |
-| `app/.../ui/AppList.kt` | `AppList` composable (LazyColumn of icon + label rows) |
+| `app/.../ui/AppListViewModel.kt` | ViewModel: apps, search sources, links, launch history |
+| `app/.../ui/LauncherPages.kt` | History page and app drawer |
+| `app/.../data/History.kt` | Launch-history rules (record, dedupe, cap, link folding) and its store |
 | `app/.../ui/Theme.kt` | Dark theme, deep navy background, white labels |
 
 ## Build
@@ -33,19 +43,31 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
-## Search, contacts and links (0.4.0)
+## History, search, contacts and links (0.5.0)
 
-- Typing in the bottom pill filters apps (prefix matches first). Two optional sources, both **off by
-  default** under Settings > Search:
+- **History** records every launch from the history search, the drawer and the contact card's
+  actions (call, message, email, Open in Contacts, linked chips). It is saved locally
+  (`history` in SharedPreferences), newest first, capped at 50 and deduplicated: relaunching moves an
+  item to the front. Shortcuts and secondary contacts linked to a contact count as that contact (also
+  for entries recorded before the link was made); apps always stay apps. Items that can't be found
+  right now (uninstalled apps, contacts or shortcuts switched off) are skipped. Long-press an item for
+  the usual menu plus **Remove from history**.
+- The history search matches apps, plus two optional sources, both **off by default** under
+  Settings > Search:
   - **Contacts** asks for `READ_CONTACTS` only when switched on. Tapping a contact opens a mini contact
     card (call and message per number, email, linked items, Open in Contacts).
   - **App shortcuts** reads dynamic, manifest, pinned and cached shortcuts through
     `LauncherApps.getShortcuts` (Discord DMs are cached shortcuts). Android only allows this for the
     default home app.
-- **Links** merge things into one contact until unlinked: long-press a contact for "Link app or
-  contact", or long-press an app or shortcut for "Link to contact". Linked shortcuts and secondary
-  contacts are hidden from results; linked apps stay in the app list. "Custom link…" takes a label plus a
-  URL / deep link and/or an app to open it with. Links are stored in SharedPreferences (`links_json`).
-- Titles take up to three lines; a row's two cards share the taller card's height.
+- **Links** merge things into one contact until unlinked. Linking an app is done from the contact side
+  (long-press a contact, "Link app or contact"); a shortcut's long-press menu can also link it to a
+  contact. Linked shortcuts and secondary contacts are hidden from results; linked apps stay in the app
+  list. "Custom link…" takes a label plus a URL / deep link and/or an app to open it with. Links are
+  stored in SharedPreferences (`links_json`).
+- An app's long-press menu has **App info** and **Uninstall** (system uninstall prompt; hidden for
+  system apps and for Indexium itself).
+- Card titles take at most two lines, then an ellipsis. Every card has one fixed height (two title lines
+  or the icon, whichever is taller, so Large icons make taller cards).
 
-Unit tests (`./gradlew testDebugUnitTest`) cover the search filter, the link rules and the row grouping.
+Unit tests (`./gradlew testDebugUnitTest`) cover the search filter, the link rules, the history rules
+and the row grouping.

@@ -13,6 +13,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +37,9 @@ import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
+import com.psyberition.indexium.ui.AppDrawerScreen
 import com.psyberition.indexium.ui.BottomBar
+import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
@@ -57,9 +64,12 @@ import com.psyberition.indexium.ui.buildSettingEntries
 import com.psyberition.indexium.ui.filterSettings
 import com.psyberition.indexium.ui.rememberIconPacks
 
-private enum class Page { Home, Settings, Credits }
+private enum class Page { Home, Drawer, Settings, Credits }
 
-/** The HOME activity: the full app list over the wallpaper, with a search pill at the bottom. */
+/**
+ * The HOME activity over the wallpaper: the history page (main screen), the app drawer, Settings
+ * and the credits page.
+ */
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppListViewModel by viewModels()
@@ -226,18 +236,35 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                when (page) {
-                    Page.Home -> HomeScreen(
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                    label = "page",
+                ) { target ->
+                when (target) {
+                    Page.Home -> HistoryScreen(
                         viewModel = viewModel,
                         query = query,
                         onQueryChange = { query = it },
+                        resetTick = resetCount,
                         iconEpoch = iconEpoch,
                         iconLarge = iconStyle.large,
+                        onOpenDrawer = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            page = Page.Drawer
+                        },
                         onOpenSettings = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
                             page = Page.Settings
                         },
+                    )
+                    Page.Drawer -> AppDrawerScreen(
+                        viewModel = viewModel,
+                        iconEpoch = iconEpoch,
+                        iconLarge = iconStyle.large,
+                        onBack = { page = Page.Home },
                     )
                     Page.Settings -> {
                         val resume = resumeTick.intValue
@@ -262,97 +289,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                }
             }
         }
-    }
-}
-
-/** The apps page: the full app list with a search pill and a settings button at the bottom. */
-@Composable
-private fun HomeScreen(
-    viewModel: AppListViewModel,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    iconEpoch: Int,
-    iconLarge: Boolean,
-    onOpenSettings: () -> Unit,
-) {
-    val directory by viewModel.directory.collectAsState()
-    val contactsOn by viewModel.contactsEnabled.collectAsState()
-    val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
-    val gridState = rememberLazyListState()
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    var overlay by remember { mutableStateOf<Overlay?>(null) }
-
-    // Keyed on the query itself (not captured): every keystroke gets a fresh filter.
-    val results = remember(directory, query) { directory.results(query) }
-
-    // Back clears the search first; otherwise it does nothing on the home screen.
-    BackHandler {
-        if (query.isNotEmpty()) onQueryChange("")
-        focusManager.clearFocus(force = true)
-        keyboard?.hide()
-    }
-
-    // Any new query starts at the bottom of the (reversed) list, next to the search pill.
-    LaunchedEffect(query) { gridState.scrollToItem(0) }
-
-    val activate: (HomeItem) -> Unit = remember(viewModel) {
-        { item ->
-            when (item) {
-                is AppItem -> viewModel.launch(item.app)
-                is ShortcutItem -> viewModel.launchShortcut(item.shortcut)
-                is ContactItem -> overlay = Overlay.Card(item.contact.key)
-            }
-        }
-    }
-    val actions = remember(viewModel) {
-        ResultActions(
-            cachedIcon = viewModel::cachedIcon,
-            loadIcon = viewModel::loadIcon,
-            cachedBadge = viewModel::cachedBadge,
-            loadBadge = viewModel::loadBadge,
-            onClick = activate,
-            onLongClick = { overlay = Overlay.Menu(it) },
-        )
-    }
-
-    HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
-
-    ListPageFrame(
-        bottomBar = {
-            BottomBar(
-                query = query,
-                onQueryChange = onQueryChange,
-                onSearch = { results.firstOrNull()?.let(activate) },
-                hint = when {
-                    contactsOn && shortcutsOn -> "Search everything"
-                    contactsOn -> "Search apps and contacts"
-                    shortcutsOn -> "Search apps and shortcuts"
-                    else -> "Search apps"
-                },
-                buttonIcon = R.drawable.ic_menu,
-                buttonDescription = "Settings",
-                onButton = onOpenSettings,
-            )
-        },
-    ) { frost, padding ->
-        ResultList(
-            items = results,
-            actions = actions,
-            iconEpoch = iconEpoch,
-            iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
-            state = gridState,
-            modifier = frost,
-            contentPadding = padding,
-        )
     }
 }
 
 /**
  * The settings page. Laid out exactly like the apps page (same grid, cards, frost and bottom
- * bar); the search filters the settings and the round button goes back to the app list.
+ * bar); the search filters the settings and the round button goes back to the history page.
  */
 @Composable
 private fun SettingsScreen(

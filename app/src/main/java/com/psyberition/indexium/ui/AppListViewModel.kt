@@ -11,6 +11,7 @@ import com.psyberition.indexium.data.AppEntry
 import com.psyberition.indexium.data.AppRepository
 import com.psyberition.indexium.data.ContactDetails
 import com.psyberition.indexium.data.ContactEntry
+import com.psyberition.indexium.data.HistoryStore
 import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.data.IconStyle
 import com.psyberition.indexium.data.ItemKeys
@@ -18,16 +19,23 @@ import com.psyberition.indexium.data.LinkState
 import com.psyberition.indexium.data.RenderedIcon
 import com.psyberition.indexium.data.SearchRepository
 import com.psyberition.indexium.data.ShortcutEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+
+/** The history page's cards, and whether they are final (saved history and apps both loaded). */
+data class HistoryState(val items: List<HomeItem>, val ready: Boolean)
 
 /** Exposes the app list, optional contacts and shortcuts, and the links between them to the UI. */
 class AppListViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppRepository(application, viewModelScope)
     private val search = SearchRepository(application, viewModelScope, repository.apps)
+
+    private val historyStore = HistoryStore(application, viewModelScope)
 
     val apps: StateFlow<List<AppEntry>> = repository.apps
 
@@ -45,6 +53,11 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
         repository.apps, search.contacts, search.shortcuts, search.links,
     ) { apps, contacts, shortcuts, links -> Directory(apps, contacts, shortcuts, links) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Directory(emptyList(), emptyList(), emptyList(), LinkState()))
+
+    /** The history page: recent launches as cards, built off the main thread whenever something changes. */
+    val history: StateFlow<HistoryState> = combine(directory, historyStore.entries, historyStore.loaded) { dir, stored, loaded ->
+        HistoryState(items = dir.history(stored), ready = loaded && dir.apps.isNotEmpty())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HistoryState(emptyList(), false))
 
     fun setLargeIcons(large: Boolean) = repository.setLargeIcons(large)
     fun setIconShape(shape: IconShape) = repository.setIconShape(shape)
@@ -65,29 +78,68 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun setShortcutsEnabled(enabled: Boolean) = search.setShortcutsEnabled(enabled)
 
     /** Call when the launcher returns to the front: re-reads shortcuts (the home role may have changed). */
-    fun refreshSources() = search.refresh()
+    fun refreshSources() {
+        search.refresh()
+        if (pendingUninstallRefresh) {
+            pendingUninstallRefresh = false
+            repository.reload()
+        }
+    }
 
     init {
+        historyStore.start()
         repository.start()
         search.start()
     }
 
     // ---- Launching ----
 
-    fun launch(entry: AppEntry) = repository.launch(entry)
+    fun launch(entry: AppEntry) {
+        repository.launch(entry)
+        recordLaunch(entry.linkKey)
+    }
 
     fun launchShortcut(entry: ShortcutEntry) {
-        if (!search.startShortcut(entry)) toast("Couldn't open ${entry.label}")
+        if (search.startShortcut(entry)) recordLaunch(entry.key) else toast("Couldn't open ${entry.label}")
     }
+
+    /** Puts [key] (an app, shortcut or contact) at the front of the history; linked items count as their contact. */
+    fun recordLaunch(key: String) = historyStore.record(key, directory.value.links)
+
+    fun removeFromHistory(key: String) = historyStore.remove(key, directory.value.links)
+
+    /** Starts [intent] for [contact] (call, message, email, open in Contacts) and records the launch if it worked. */
+    fun launchContactAction(contact: ContactEntry, intent: Intent): Boolean =
+        startActivity(intent).also { if (it) recordLaunch(contact.key) }
 
     fun openAppInfo(entry: AppEntry) = repository.openAppInfo(entry)
 
-    /** Opens whatever [key] stands for (a linked app, shortcut, contact or custom link). */
-    fun openLinked(key: String) {
+    /** False for system apps that can't be removed (and for Indexium itself). */
+    fun canUninstall(entry: AppEntry): Boolean = repository.canUninstall(entry)
+
+    /** Opens the system uninstall prompt; the app list refreshes when the launcher is next resumed. */
+    fun uninstall(entry: AppEntry) {
+        if (repository.uninstall(entry)) pendingUninstallRefresh = true else toast("Couldn't start the uninstall")
+    }
+
+    private var pendingUninstallRefresh = false
+
+    /**
+     * Opens whatever [key] stands for (a linked app, shortcut, contact or custom link), from the card
+     * of [contactKey]. The history records the contact, not the linked item.
+     */
+    fun openLinked(key: String, contactKey: String) {
+        openLinkedItem(key)
+        recordLaunch(contactKey)
+    }
+
+    private fun openLinkedItem(key: String) {
         val dir = directory.value
         when {
-            dir.app(key) != null -> launch(dir.app(key)!!)
-            dir.shortcut(key) != null -> launchShortcut(dir.shortcut(key)!!)
+            dir.app(key) != null -> repository.launch(dir.app(key)!!)
+            dir.shortcut(key) != null -> dir.shortcut(key)!!.let {
+                if (!search.startShortcut(it)) toast("Couldn't open ${it.label}")
+            }
             dir.contact(key) != null -> startActivity(
                 Intent(Intent.ACTION_VIEW, dir.contact(key)!!.lookupUri),
             )

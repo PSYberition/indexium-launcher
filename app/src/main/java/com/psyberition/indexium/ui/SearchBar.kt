@@ -2,7 +2,8 @@ package com.psyberition.indexium.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -94,20 +97,31 @@ fun SearchBar(
     )
 }
 
-/** Round button beside the search pill: same height and tint as the pill. */
+/** Round button beside the search pill: same height and tint as the pill. Optionally also long-pressable. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RoundButton(
     iconRes: Int,
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .size(SearchBarHeight)
             .clip(CircleShape)
             .background(SearchBarTint)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick?.let { long ->
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        long()
+                    }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -130,6 +144,7 @@ fun BottomBar(
     buttonDescription: String,
     onButton: () -> Unit,
     modifier: Modifier = Modifier,
+    onButtonLongClick: (() -> Unit)? = null,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         SearchBar(
@@ -140,6 +155,6 @@ fun BottomBar(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(SearchBarSideMargin))
-        RoundButton(buttonIcon, buttonDescription, onButton)
+        RoundButton(buttonIcon, buttonDescription, onButton, onLongClick = onButtonLongClick)
     }
 }

@@ -113,11 +113,11 @@ fun ContactCardDialog(
                     subtitle = phone.label,
                     actions = {
                         RoundIconButton(R.drawable.ic_call, "Call ${phone.number}", {
-                            if (vm.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.number, null)))) onDismiss()
+                            if (vm.launchContactAction(contact, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone.number, null)))) onDismiss()
                         })
                         Spacer(Modifier.width(8.dp))
                         RoundIconButton(R.drawable.ic_sms, "Message ${phone.number}", {
-                            if (vm.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone.number, null)))) onDismiss()
+                            if (vm.launchContactAction(contact, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone.number, null)))) onDismiss()
                         })
                     },
                 )
@@ -128,7 +128,7 @@ fun ContactCardDialog(
                     subtitle = "Email",
                     actions = {
                         RoundIconButton(R.drawable.ic_mail, "Email $email", {
-                            if (vm.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)))) onDismiss()
+                            if (vm.launchContactAction(contact, Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)))) onDismiss()
                         })
                     },
                 )
@@ -149,7 +149,7 @@ fun ContactCardDialog(
                             label = dir.labelOf(key).orEmpty(),
                             vm = vm,
                             onOpen = {
-                                vm.openLinked(key)
+                                vm.openLinked(key, contact.key)
                                 onDismiss()
                             },
                             onUnlink = { vm.unlink(key) },
@@ -161,7 +161,7 @@ fun ContactCardDialog(
             Spacer(Modifier.size(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                 PillButton("Open in Contacts", {
-                    if (vm.startActivity(Intent(Intent.ACTION_VIEW, contact.lookupUri))) onDismiss()
+                    if (vm.launchContactAction(contact, Intent(Intent.ACTION_VIEW, contact.lookupUri))) onDismiss()
                 }, iconRes = R.drawable.ic_open_in_new)
                 PillButton("Link", onLink, iconRes = R.drawable.ic_link)
             }
