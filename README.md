@@ -43,11 +43,25 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.6.1: renamed-app search, History settings, larger search bar, Colored cards
+
+- **Renamed apps**: search matches only the custom name, not the original. Add the original as a tag
+  to find it by that.
+- **Settings > History** (new section): **Reset history** asks for confirmation, then clears the
+  History page. Favorites, tags and custom names are kept.
+- **Search bar**: by default the pill and its round button are as tall as the grid cards (normal or
+  large icons). **Settings > General > Compact search bar** (off by default) brings back the 52dp size.
+- **Colored cards** (Settings > Icons, off by default): fills each card with the icon's background
+  color, with a dark label (white on dark cards), and gives the dock its equal-card look. "Full card"
+  is gone from Icon shape, so the shape still applies to the icon: e.g. Circle puts a circle icon on
+  the colored card. With System default the icon is the glyph only, as Full card was. If "Full card"
+  was saved as the shape, Colored cards is turned on and the shape becomes System default.
+
 ## 0.6.0: rename, tags, adaptive corners, favorites dock
 
 - **Rename** (app long-press menu): a custom name, kept per app and profile. It is used everywhere
-  (drawer, history, dock, link picker) and the alphabetical order. Search matches both the custom and
-  the original name. "Reset to original" clears it.
+  (drawer, history, dock, link picker) and the alphabetical order. Search matches only the name shown (since 0.6.1);
+  add the original name as a tag if you want to find it that way. "Reset to original" clears it.
 - **Tags** (app long-press menu > Edit tags): your own tags, none by default. Search in History and the
   drawer matches tags as well as names, so tagging apps "work" makes typing "work" list them. Name
   matches are ranked above tag-only matches.

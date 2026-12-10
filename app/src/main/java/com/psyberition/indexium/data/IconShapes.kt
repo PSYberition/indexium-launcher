@@ -38,15 +38,23 @@ enum class IconShape(val label: String) {
     RoundedSquare("Rounded square"),
     Teardrop("Teardrop"),
     RandomTeardrop("Random teardrop"),
-    /** Not an icon mask: the whole app card takes the icon's background colour. */
-    FullCard("Full card"),
 }
 
-/** User-facing icon options. [large] enlarges icons, [force] also shapes non-adaptive icons. */
+/**
+ * The saved name of the former "Full card" shape (0.3.1 to 0.6.0). It became the separate
+ * "Colored cards" toggle, so a saved value is migrated to that toggle with the System shape.
+ */
+const val LEGACY_FULL_CARD_SHAPE = "FullCard"
+
+/**
+ * User-facing icon options. [large] enlarges icons, [force] also shapes non-adaptive icons, and
+ * [coloredCards] fills each card with the icon's background colour (independent of [shape]).
+ */
 data class IconStyle(
     val large: Boolean = false,
     val shape: IconShape = IconShape.System,
     val force: Boolean = false,
+    val coloredCards: Boolean = false,
 )
 
 /** Builds the outline of [shape] in a [size] x [size] box. [seed] picks the random teardrop's corner. */
@@ -54,7 +62,7 @@ fun iconShapePath(shape: IconShape, size: Float, seed: Int = 0): Path {
     val path = Path()
     val rect = RectF(0f, 0f, size, size)
     when (shape) {
-        IconShape.System, IconShape.Square, IconShape.FullCard -> path.addRect(rect, Path.Direction.CW)
+        IconShape.System, IconShape.Square -> path.addRect(rect, Path.Direction.CW)
         IconShape.Circle -> path.addOval(rect, Path.Direction.CW)
         IconShape.RoundedSquare -> {
             val r = size * 0.24f
@@ -90,7 +98,7 @@ private fun Path.teardrop(size: Float, corner: Int) {
     addRoundRect(RectF(0f, 0f, size, size), radii, Path.Direction.CW)
 }
 
-/** An app icon ready to draw, plus the colours of its card when "Full card" is on. */
+/** An app icon ready to draw, plus the colours of its card when "Colored cards" is on. */
 class RenderedIcon(
     val bitmap: Bitmap,
     /** The app card's fill colour (opaque), or null for the usual transparent card. */
@@ -107,44 +115,47 @@ class RenderedIcon(
  *  - adaptive icons get the chosen shape;
  *  - other icons (including most icon-pack icons) are only shaped when [IconStyle.force] is on, in
  *    which case they are placed on a background colour taken from the icon;
- *  - "Full card" draws only the foreground / glyph, and reports the icon's background colour as
- *    the card colour (the adaptive background layer, or the sampled colour for other icons).
+ *  - "Colored cards" reports the icon's background colour as the card colour (the adaptive
+ *    background layer, or the sampled colour for other icons). With the System shape the icon is
+ *    then drawn as its foreground / glyph only, as the old "Full card" did; any other shape is
+ *    applied to the icon as usual, so e.g. a circle icon sits on the coloured card.
  * Results are cached by the caller, so nothing here runs while scrolling.
  */
 class IconShaper(private val resources: Resources) {
 
     fun render(icon: Drawable, sizePx: Int, style: IconStyle, seed: Int): RenderedIcon {
         val adaptive = icon as? AdaptiveIconDrawable
-        if (style.shape == IconShape.FullCard) return renderFullCard(icon, adaptive, sizePx)
-
         val shaped = style.shape != IconShape.System
-        if (adaptive != null && !shaped) return RenderedIcon(icon.toBitmap(sizePx, sizePx))
-        if (adaptive == null && !style.force) return RenderedIcon(icon.toBitmap(sizePx, sizePx))
+        val bitmap = when {
+            // Colored cards + System shape: the glyph alone, which the card colour sits behind.
+            style.coloredCards && !shaped -> flatten(adaptive ?: wrapLegacy(icon, sizePx), sizePx, background = false)
+            adaptive != null && !shaped -> icon.toBitmap(sizePx, sizePx)
+            adaptive == null && !style.force -> icon.toBitmap(sizePx, sizePx)
+            else -> {
+                val layers = adaptive ?: wrapLegacy(icon, sizePx)
+                // System shape: the platform applies the device's own mask.
+                if (!shaped) layers.toBitmap(sizePx, sizePx) else maskToShape(layers, sizePx, style.shape, seed)
+            }
+        }
+        if (!style.coloredCards) return RenderedIcon(bitmap)
+        val background = backgroundColor(adaptive ?: wrapLegacy(icon, sizePx))
+        return RenderedIcon(
+            bitmap = bitmap,
+            cardColor = background,
+            darkLabel = contrastRatio(DARK_LABEL, background) >= contrastRatio(Color.WHITE, background),
+        )
+    }
 
-        val layers = adaptive ?: wrapLegacy(icon, sizePx)
-        // System shape: the platform applies the device's own mask.
-        if (!shaped) return RenderedIcon(layers.toBitmap(sizePx, sizePx))
-
+    /** Cuts the flattened adaptive icon out with the anti-aliased outline of [shape]. */
+    private fun maskToShape(layers: AdaptiveIconDrawable, sizePx: Int, shape: IconShape, seed: Int): Bitmap {
         val flat = flatten(layers, sizePx, background = true)
-        // Cut it out with an anti-aliased shape.
         val out = createBitmap(sizePx, sizePx)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
-        Canvas(out).drawPath(iconShapePath(style.shape, sizePx.toFloat(), seed), paint)
+        Canvas(out).drawPath(iconShapePath(shape, sizePx.toFloat(), seed), paint)
         flat.recycle()
-        return RenderedIcon(out)
-    }
-
-    private fun renderFullCard(icon: Drawable, adaptive: AdaptiveIconDrawable?, sizePx: Int): RenderedIcon {
-        val layers = adaptive ?: wrapLegacy(icon, sizePx)
-        val glyph = flatten(layers, sizePx, background = false)
-        val background = backgroundColor(layers)
-        return RenderedIcon(
-            bitmap = glyph,
-            cardColor = background,
-            darkLabel = contrastRatio(DARK_LABEL, background) >= contrastRatio(Color.WHITE, background),
-        )
+        return out
     }
 
     /**
@@ -225,7 +236,7 @@ class IconShaper(private val resources: Resources) {
         private const val PROBE = 24
         private const val LAYER_OVERSCAN = 0.25f
 
-        /** Near-black label colour on light "Full card" backgrounds. */
+        /** Near-black label colour on light "Colored cards" backgrounds. */
         val DARK_LABEL: Int = Color.rgb(17, 17, 17)
     }
 }

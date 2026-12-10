@@ -66,10 +66,28 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) {
     fun start() {
         scope.launch(Dispatchers.IO) {
             val saved = History.decode(prefs.getString(PREF_HISTORY, null))
-            // A launch recorded before the load finished stays in front.
-            _entries.update { current -> (current + saved).distinct().take(History.MAX_ENTRIES) }
+            synchronized(loadLock) {
+                // A launch recorded before the load finished stays in front; a reset meanwhile wins.
+                if (!clearedBeforeLoad) {
+                    _entries.update { current -> (current + saved).distinct().take(History.MAX_ENTRIES) }
+                }
+                loadedFromDisk = true
+            }
             _loaded.value = true
         }
+    }
+
+    private val loadLock = Any()
+    private var loadedFromDisk = false
+    private var clearedBeforeLoad = false
+
+    /** Empties the history, also when the saved one hasn't been read yet. */
+    fun clear() {
+        synchronized(loadLock) {
+            if (!loadedFromDisk) clearedBeforeLoad = true
+            _entries.value = emptyList()
+        }
+        prefs.edit().remove(PREF_HISTORY).apply()
     }
 
     fun record(key: String, links: LinkState) = change { History.record(it, key, links) }

@@ -60,7 +60,7 @@ fun SearchBar(
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
-            .height(SearchBarHeight),
+            .height(LocalSearchBarHeight.current),
         singleLine = true,
         textStyle = textStyle,
         cursorBrush = SolidColor(Color.White),
@@ -110,7 +110,7 @@ fun RoundButton(
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
-            .size(SearchBarHeight)
+            .size(LocalSearchBarHeight.current)
             .clip(CircleShape)
             .background(SearchBarTint)
             .combinedClickable(

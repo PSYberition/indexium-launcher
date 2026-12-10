@@ -35,14 +35,14 @@ private val DockHitPadding = 8.dp
  * sit (left column icon x and right column icon x), with the rest spaced evenly between them; one
  * item is centred, two take the two outer positions.
  *
- * [fullCard] look: equally sized cards, filled with each icon's background colour, spanning the
+ * [coloredCards] look: equally sized cards, filled with each icon's background colour, spanning the
  * width of the grid with the grid's gaps. The row is one block, so the first card's left corners and
  * the last card's right corners are large and the corners between cards are small (see [rowCorners]).
  */
 @Composable
 fun FavoritesDock(
     items: List<HomeItem>,
-    fullCard: Boolean,
+    coloredCards: Boolean,
     iconSize: Dp,
     actions: ResultActions,
     iconEpoch: Int,
@@ -50,7 +50,7 @@ fun FavoritesDock(
 ) {
     if (items.isEmpty()) return
     val height = cardHeight(iconSize)
-    if (fullCard) {
+    if (coloredCards) {
         Row(
             modifier = modifier
                 .fillMaxWidth()

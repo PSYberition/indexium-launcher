@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -37,6 +38,7 @@ fun ListPageFrame(
     bottomBar: @Composable () -> Unit,
     dockHeight: Dp = 0.dp,
     dock: (@Composable () -> Unit)? = null,
+    searchBarHeight: Dp = CompactSearchBarHeight,
     grid: @Composable (frost: Modifier, contentPadding: PaddingValues) -> Unit,
 ) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -45,8 +47,9 @@ fun ListPageFrame(
 
     // From the screen bottom to the top of the search pill.
     val dockSpace = if (dock != null && dockHeight > 0.dp) dockHeight + DockGap else 0.dp
-    val searchAreaBottom = bottomInset + SearchBarBottomMargin + SearchBarHeight + dockSpace + CardSpacing * 2
+    val searchAreaBottom = bottomInset + SearchBarBottomMargin + searchBarHeight + dockSpace + CardSpacing * 2
 
+    CompositionLocalProvider(LocalSearchBarHeight provides searchBarHeight) {
     Box(Modifier.fillMaxSize()) {
         grid(
             Modifier.edgeFrost(
@@ -70,5 +73,6 @@ fun ListPageFrame(
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin)) { bottomBar() }
         }
+    }
     }
 }

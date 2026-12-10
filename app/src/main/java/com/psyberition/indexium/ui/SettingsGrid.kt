@@ -64,6 +64,9 @@ object SettingId {
     const val ForceShape = "force_shape"
     const val Contacts = "search_contacts"
     const val Shortcuts = "search_shortcuts"
+    const val ResetHistory = "reset_history"
+    const val CompactSearchBar = "compact_search_bar"
+    const val ColoredCards = "colored_cards"
     const val About = "about"
 }
 
@@ -85,6 +88,7 @@ fun buildSettingEntries(
     contactsEnabled: Boolean = false,
     shortcutsEnabled: Boolean = false,
     shortcutsAccess: Boolean = true,
+    compactSearchBar: Boolean = false,
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -98,7 +102,20 @@ fun buildSettingEntries(
         keywords = "home launcher set default role",
         iconRes = R.drawable.ic_home,
     ),
+    SettingEntry(
+        SettingId.CompactSearchBar, "Compact search bar", SettingKind.Toggle,
+        subtitle = "Smaller search bar (52dp)",
+        keywords = "search bar size compact small height layout",
+        checked = compactSearchBar,
+    ),
     SettingEntry("header_general", "General", SettingKind.Header),
+    SettingEntry(
+        SettingId.ResetHistory, "Reset history", SettingKind.Action,
+        subtitle = "Clear recent apps, contacts and shortcuts",
+        keywords = "history reset clear recent recents",
+        iconRes = R.drawable.ic_delete,
+    ),
+    SettingEntry("header_history", "History", SettingKind.Header),
     SettingEntry(
         SettingId.IconPack, "Icon pack", SettingKind.Choice,
         subtitle = iconPackLabel,
@@ -113,7 +130,13 @@ fun buildSettingEntries(
     SettingEntry(
         SettingId.IconShape, "Icon shape", SettingKind.Choice,
         subtitle = style.shape.label,
-        keywords = "icons mask circle square squircle rounded teardrop random full card",
+        keywords = "icons mask circle square squircle rounded teardrop random",
+    ),
+    SettingEntry(
+        SettingId.ColoredCards, "Colored cards", SettingKind.Toggle,
+        subtitle = "Cards in the icon's background color",
+        keywords = "icons colored colour full card background pix",
+        checked = style.coloredCards,
     ),
     SettingEntry(
         SettingId.ForceShape, "Force shape", SettingKind.Toggle,

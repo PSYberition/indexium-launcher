@@ -67,17 +67,18 @@ class AppRepository(
     private val _iconPack = MutableStateFlow(prefs.getString(PREF_ICON_PACK, null))
     val iconPack: StateFlow<String?> = _iconPack.asStateFlow()
 
-    /** Icon size, shape and force-shape options. */
-    private val _iconStyle = MutableStateFlow(
-        IconStyle(
-            large = prefs.getBoolean(PREF_ICON_LARGE, false),
-            shape = prefs.getString(PREF_ICON_SHAPE, null)
-                ?.let { name -> IconShape.entries.firstOrNull { it.name == name } }
-                ?: IconShape.System,
-            force = prefs.getBoolean(PREF_ICON_FORCE, false),
-        ),
-    )
+    /** Icon size, shape, force-shape and colored-cards options. */
+    private val _iconStyle = MutableStateFlow(loadIconStyle())
     val iconStyle: StateFlow<IconStyle> = _iconStyle.asStateFlow()
+
+    /** "Compact search bar": the smaller 52dp search pill instead of one as tall as a card. */
+    private val _compactSearchBar = MutableStateFlow(prefs.getBoolean(PREF_COMPACT_SEARCH_BAR, false))
+    val compactSearchBar: StateFlow<Boolean> = _compactSearchBar.asStateFlow()
+
+    fun setCompactSearchBar(on: Boolean) {
+        _compactSearchBar.value = on
+        prefs.edit().putBoolean(PREF_COMPACT_SEARCH_BAR, on).apply()
+    }
 
     /** Bumped whenever icons must be re-read (pack changed or finished loading). */
     private val _iconEpoch = MutableStateFlow(0)
@@ -137,12 +138,37 @@ class AppRepository(
 
     fun setForceShape(force: Boolean) = updateStyle { it.copy(force = force) }
 
+    fun setColoredCards(on: Boolean) = updateStyle { it.copy(coloredCards = on) }
+
+    /**
+     * Reads the saved icon options. A saved "Full card" shape (0.3.1 to 0.6.0) becomes Colored cards
+     * on with the System shape, and the new values are written back.
+     */
+    private fun loadIconStyle(): IconStyle {
+        val savedShape = prefs.getString(PREF_ICON_SHAPE, null)
+        val legacyFullCard = savedShape == LEGACY_FULL_CARD_SHAPE
+        val style = IconStyle(
+            large = prefs.getBoolean(PREF_ICON_LARGE, false),
+            shape = savedShape?.let { name -> IconShape.entries.firstOrNull { it.name == name } } ?: IconShape.System,
+            force = prefs.getBoolean(PREF_ICON_FORCE, false),
+            coloredCards = prefs.getBoolean(PREF_COLORED_CARDS, false) || legacyFullCard,
+        )
+        if (legacyFullCard) {
+            prefs.edit()
+                .putString(PREF_ICON_SHAPE, style.shape.name)
+                .putBoolean(PREF_COLORED_CARDS, true)
+                .apply()
+        }
+        return style
+    }
+
     private fun updateStyle(change: (IconStyle) -> IconStyle) {
         val style = change(_iconStyle.value)
         prefs.edit()
             .putBoolean(PREF_ICON_LARGE, style.large)
             .putString(PREF_ICON_SHAPE, style.shape.name)
             .putBoolean(PREF_ICON_FORCE, style.force)
+            .putBoolean(PREF_COLORED_CARDS, style.coloredCards)
             .apply()
         _iconStyle.value = style
         config = RenderConfig(config.pack, style, sizePxFor(style))
@@ -326,6 +352,8 @@ class AppRepository(
         const val PREF_ICON_LARGE = "icon_large"
         const val PREF_ICON_SHAPE = "icon_shape"
         const val PREF_ICON_FORCE = "icon_force"
+        const val PREF_COLORED_CARDS = "colored_cards"
+        const val PREF_COMPACT_SEARCH_BAR = "compact_search_bar"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60
     }

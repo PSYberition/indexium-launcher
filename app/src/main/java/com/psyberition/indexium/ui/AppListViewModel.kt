@@ -111,6 +111,13 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun setLargeIcons(large: Boolean) = repository.setLargeIcons(large)
     fun setIconShape(shape: IconShape) = repository.setIconShape(shape)
     fun setForceShape(force: Boolean) = repository.setForceShape(force)
+    fun setColoredCards(on: Boolean) = repository.setColoredCards(on)
+
+    val compactSearchBar: StateFlow<Boolean> = repository.compactSearchBar
+    fun setCompactSearchBar(on: Boolean) = repository.setCompactSearchBar(on)
+
+    /** Empties the launch history. Favorites, tags and custom names are untouched. */
+    fun clearHistory() = historyStore.clear()
 
     /** Re-queries apps, re-reads the icon pack and redraws all icons. */
     fun reloadAll() {

@@ -3,9 +3,11 @@ package com.psyberition.indexium.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // Core visual constants. Tweak these to restyle the launcher.
@@ -81,8 +83,16 @@ val EdgeFrostFallbackTint = Color.Black.copy(alpha = 0.55f)
  */
 val TopContentExtraPadding = 15.dp
 
-/** Height of the bottom search pill. */
-val SearchBarHeight = 52.dp
+/** Height of the bottom search pill in "Compact search bar" mode (the default is the card height). */
+val CompactSearchBarHeight = 52.dp
+
+/** Height of the bottom search pill and its round button on the current page. */
+val LocalSearchBarHeight = staticCompositionLocalOf { CompactSearchBarHeight }
+
+/** The search pill height: the grid card height (normal or large icons), or [CompactSearchBarHeight]. */
+@Composable
+fun searchBarHeight(iconLarge: Boolean, compact: Boolean): Dp =
+    if (compact) CompactSearchBarHeight else maxOf(CompactSearchBarHeight, cardHeight(if (iconLarge) CardIconSizeLarge else CardIconSize))
 
 /** Gap between the favorites dock and the search pill below it. */
 val DockGap = 6.dp

@@ -5,12 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TagsAndNamesTest {
-    private data class App(val name: String, val tags: List<String> = emptyList(), val original: String = name)
+    private data class App(val name: String, val tags: List<String> = emptyList())
 
     private fun search(apps: List<App>, query: String) = filterByLabel(
         apps, query, { it.name },
-        { if (it.original != it.name) listOf(it.original) else emptyList() },
-        { it.tags },
+        tags = { it.tags },
     ).map { it.name }
 
     private val apps = listOf(
@@ -46,9 +45,14 @@ class TagsAndNamesTest {
         assertEquals(listOf("Slack"), search(apps, "CHAT"))
     }
 
-    @Test fun customAndOriginalNamesBothMatch() {
-        val renamed = listOf(App("Browser", original = "Chrome"), App("Maps"))
+    @Test fun aRenamedAppOnlyMatchesItsCustomName() {
+        val renamed = listOf(App("Browser"), App("Maps"))
         assertEquals(listOf("Browser"), search(renamed, "brow"))
+        assertEquals(emptyList<String>(), search(renamed, "chrome"))
+    }
+
+    @Test fun theOriginalNameCanBeAddedBackAsATag() {
+        val renamed = listOf(App("Browser", listOf("chrome")), App("Maps"))
         assertEquals(listOf("Browser"), search(renamed, "chrome"))
     }
 

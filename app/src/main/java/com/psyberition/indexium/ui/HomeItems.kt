@@ -73,13 +73,12 @@ class Directory(
     /** Every tag the user has given any app, alphabetical: suggestions for the tag editor. */
     val allTags: List<String> = apps.flatMap { it.tags }.distinct().sorted()
 
-    /** Apps matching [query] by name (the custom or the original one) or tag; name matches first. */
+    /**
+     * Apps matching [query] by the name shown (a renamed app only matches its custom name; the
+     * original can be added as a tag) or by tag; name matches first.
+     */
     private fun matchingApps(query: String): List<AppEntry> =
-        filterByLabel(
-            apps, query, { it.label },
-            { if (it.originalLabel != it.label) listOf(it.originalLabel) else emptyList() },
-            { it.tags },
-        )
+        filterByLabel(apps, query, { it.label }, tags = { it.tags })
 
     fun app(key: String): AppEntry? = appsByKey[key]
     fun contact(key: String): ContactEntry? = contactsByKey[key]

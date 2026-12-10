@@ -31,11 +31,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
-import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -44,6 +44,7 @@ import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
+import com.psyberition.indexium.ui.ResetHistoryDialog
 import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
@@ -55,6 +56,7 @@ import com.psyberition.indexium.ui.ShortcutItem
 import com.psyberition.indexium.ui.Overlay
 import com.psyberition.indexium.ui.ResultActions
 import com.psyberition.indexium.ui.ResultList
+import com.psyberition.indexium.ui.searchBarHeight
 import com.psyberition.indexium.ui.ListPageFrame
 import com.psyberition.indexium.ui.SettingId
 import com.psyberition.indexium.ui.SettingKind
@@ -214,6 +216,8 @@ class MainActivity : ComponentActivity() {
                 val iconStyle by viewModel.iconStyle.collectAsState()
                 val iconEpoch by viewModel.iconEpoch.collectAsState()
                 val iconPack by viewModel.iconPack.collectAsState()
+                val compactSearchBar by viewModel.compactSearchBar.collectAsState()
+                val barHeight = searchBarHeight(iconStyle.large, compactSearchBar)
                 val context = LocalContext.current
                 val iconPackName = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } }
                 val appInfo = remember {
@@ -250,7 +254,8 @@ class MainActivity : ComponentActivity() {
                         resetTick = resetCount,
                         iconEpoch = iconEpoch,
                         iconLarge = iconStyle.large,
-                        iconFullCard = iconStyle.shape == IconShape.FullCard,
+                        coloredCards = iconStyle.coloredCards,
+                        searchBarHeight = barHeight,
                         onOpenDrawer = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
@@ -266,6 +271,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         iconEpoch = iconEpoch,
                         iconLarge = iconStyle.large,
+                        searchBarHeight = barHeight,
                         onBack = { page = Page.Home },
                     )
                     Page.Settings -> {
@@ -280,6 +286,8 @@ class MainActivity : ComponentActivity() {
                             onSetDefault = ::openDefaultLauncherSettings,
                             onToggleContacts = ::toggleContacts,
                             onToggleShortcuts = ::toggleShortcuts,
+                            compactSearchBar = compactSearchBar,
+                            barHeight = barHeight,
                         )
                     }
                     Page.Credits -> {
@@ -312,6 +320,8 @@ private fun SettingsScreen(
     onSetDefault: () -> Unit,
     onToggleContacts: () -> Unit,
     onToggleShortcuts: () -> Unit,
+    compactSearchBar: Boolean,
+    barHeight: Dp,
 ) {
     val context = LocalContext.current
     val style by viewModel.iconStyle.collectAsState()
@@ -326,8 +336,10 @@ private fun SettingsScreen(
     val gridState = rememberLazyListState()
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess) {
-        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess)
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar) {
+        buildSettingEntries(
+            isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
+        )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
 
@@ -352,6 +364,14 @@ private fun SettingsScreen(
             },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.ResetHistory -> ResetHistoryDialog(
+            onConfirm = {
+                viewModel.clearHistory()
+                dialog = null
+                Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { dialog = null },
+        )
         null -> Unit
     }
 
@@ -367,6 +387,9 @@ private fun SettingsScreen(
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
+                SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)
+                SettingId.CompactSearchBar -> viewModel.setCompactSearchBar(!compactSearchBar)
+                SettingId.ResetHistory -> dialog = SettingsDialog.ResetHistory
                 SettingId.Contacts -> onToggleContacts()
                 SettingId.Shortcuts -> onToggleShortcuts()
                 SettingId.About -> onOpenCredits()
@@ -375,6 +398,7 @@ private fun SettingsScreen(
     )
 
     ListPageFrame(
+        searchBarHeight = barHeight,
         bottomBar = {
             BottomBar(
                 query = query,

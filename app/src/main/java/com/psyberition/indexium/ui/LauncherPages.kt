@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
 
@@ -41,7 +42,8 @@ fun HistoryScreen(
     resetTick: Int,
     iconEpoch: Int,
     iconLarge: Boolean,
-    iconFullCard: Boolean,
+    coloredCards: Boolean,
+    searchBarHeight: Dp,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -80,11 +82,12 @@ fun HistoryScreen(
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
     ListPageFrame(
+        searchBarHeight = searchBarHeight,
         dockHeight = dockHeight,
         dock = {
             FavoritesDock(
                 items = dockItems,
-                fullCard = iconFullCard,
+                coloredCards = coloredCards,
                 iconSize = iconSize,
                 actions = dockActions,
                 iconEpoch = iconEpoch,
@@ -146,6 +149,7 @@ fun AppDrawerScreen(
     viewModel: AppListViewModel,
     iconEpoch: Int,
     iconLarge: Boolean,
+    searchBarHeight: Dp,
     onBack: () -> Unit,
 ) {
     val directory by viewModel.directory.collectAsState()
@@ -169,6 +173,7 @@ fun AppDrawerScreen(
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
 
     ListPageFrame(
+        searchBarHeight = searchBarHeight,
         bottomBar = {
             BottomBar(
                 query = query,

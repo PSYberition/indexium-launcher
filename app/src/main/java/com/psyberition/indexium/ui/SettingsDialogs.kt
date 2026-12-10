@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,9 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asComposePath
@@ -45,7 +43,7 @@ import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape }
+enum class SettingsDialog { IconPack, IconShape, ResetHistory }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 internal val DialogSurface = Color(0xFF16161A).copy(alpha = 0.88f)
@@ -175,22 +173,11 @@ internal fun DialogNote(text: String) {
     )
 }
 
-/** Small filled preview of a shape; "Full card" shows a wide rounded card instead of an icon mask. */
+/** Small filled preview of a shape. */
 @Composable
 private fun ShapePreview(shape: IconShape) {
     Box(Modifier.size(DialogOptionIconSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(DialogOptionIconSize)) {
-            if (shape == IconShape.FullCard) {
-                val w = size.width * 0.96f
-                val h = size.height * 0.62f
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.92f),
-                    topLeft = Offset((size.width - w) / 2f, (size.height - h) / 2f),
-                    size = Size(w, h),
-                    cornerRadius = CornerRadius(h * 0.36f),
-                )
-                return@Canvas
-            }
             val side = size.minDimension * 0.86f
             val path = iconShapePath(if (shape == IconShape.System) IconShape.RoundedSquare else shape, side, seed = 0)
                 .asComposePath()
@@ -198,6 +185,28 @@ private fun ShapePreview(shape: IconShape) {
             translate(inset, inset) {
                 drawPath(path, Color.White.copy(alpha = if (shape == IconShape.System) 0.55f else 0.92f))
             }
+        }
+    }
+}
+
+/** Asks before clearing the launch history. Favorites, tags and custom names are kept. */
+@Composable
+fun ResetHistoryDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    LauncherDialog(onDismiss) {
+        DialogTitle("Reset history?")
+        Text(
+            text = "This clears the list of recent apps, contacts and shortcuts on the History page. " +
+                "Your favorites, tags and custom names are kept.",
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = DialogNoteColor,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        ) {
+            PillButton("Cancel", onDismiss)
+            PillButton("Reset", onConfirm, primary = true)
         }
     }
 }
