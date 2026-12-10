@@ -9,81 +9,78 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 
-// Material Symbols settings cog (Apache-2.0), 24x24 viewport.
-private const val SETTINGS_COG_PATH =
-    "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32" +
-        "c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84" +
-        "c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87" +
-        "C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61" +
-        "l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84" +
-        "c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32" +
-        "c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6" +
-        "S13.98,15.6 12,15.6z"
+// Layout in a 24x24 space, scaled from PSY's 512px sketch (glyph spans about 55-456 px).
+/** Top-left corner of the 3x3 grid, cell side, cell pitch and cell corner radius. */
+private const val GRID_ORIGIN = 2.6016f
+private const val GRID_CELL = 5.2266f
+private const val GRID_PITCH = 6.7969f
+private const val GRID_CORNER = 1.0312f
+/**
+ * The diagonal cut is a transparent band of even width along x + y = 24 (top-right to bottom-left).
+ * The grid is kept where x + y <= GRID_CUT; the cog is kept where x + y >= COG_CUT.
+ */
+private const val GRID_CUT = 22.859f
+private const val COG_CUT = 25.047f
 
-// Layout in a 24x24 space, matching PSY's sketch (preview: icon-preview/split-v2.png).
-/** Top-left corner and side of the 2x2 grid of squares. */
-private const val GRID_ORIGIN = 2.5f
-private const val GRID_SIDE = 8.5f
-/** Centre of the cog; it sits just below-right of the divider (x + y = 24), which cuts it. */
-private const val COG_CENTER = 14.5f
-private const val COG_SCALE = 0.62f
-/** The divider runs from (DIVIDER_START, 24 - DIVIDER_START) at the bottom-left to the top-right. */
-private const val DIVIDER_START = 1f
-private const val DIVIDER_END = 23f
-private const val DIVIDER_WIDTH = 1.2f
+// Symmetric 8-tooth gear: centre (11.977, 11.977), body radius 7.148, tooth tips at 9.363,
+// hub hole radius 2.93. Teeth point straight right, down, left and up, plus the four diagonals.
+private const val COG_PATH =
+    "M18.945,10.381L21.251,10.69L21.251,13.263L18.945,13.572A7.148,7.148 0 0,1 18.032,15.775" +
+        "L19.445,17.625L17.625,19.445L15.775,18.032A7.148,7.148 0 0,1 13.572,18.945L13.263,21.251" +
+        "L10.69,21.251L10.381,18.945A7.148,7.148 0 0,1 8.178,18.032L6.329,19.445L4.509,17.625" +
+        "L5.921,15.775A7.148,7.148 0 0,1 5.009,13.572L2.702,13.263L2.702,10.69L5.009,10.381" +
+        "A7.148,7.148 0 0,1 5.921,8.178L4.509,6.329L6.329,4.509L8.178,5.921A7.148,7.148 0 0,1 10.381,5.009" +
+        "L10.69,2.702L13.263,2.702L13.572,5.009A7.148,7.148 0 0,1 15.775,5.921L17.625,4.509L19.445,6.329" +
+        "L18.032,8.178A7.148,7.148 0 0,1 18.945,10.381Z" +
+        "M14.906,11.977A2.93,2.93 0 1,1 9.047,11.977A2.93,2.93 0 1,1 14.906,11.977Z"
 
 /**
- * History's round-button icon, after PSY's sketch: no enclosing circle. A 2x2 grid of four small
- * squares sits in the top-left (tap: app drawer); a single diagonal divider runs from the bottom-left
- * up to the top-right through the middle; a cog sits in the bottom-right (hold: Settings), cut by the
- * divider so only its lower-right half shows, teeth pointing outwards. Drawn in the surface's text
- * colour, so it is dark on Light and Flashbang.
+ * The bottom bar's round-button icon (tap: app drawer, hold: Settings), after PSY's sketch: a 3x3
+ * grid of rounded squares in the upper-left and an 8-tooth cog in the lower-right, split by a
+ * transparent 45-degree band from the top-right to the bottom-left. The band clips three grid cells
+ * into triangles and cuts the cog (and its hub hole) so only its lower-right half shows. Drawn in
+ * the surface's text colour, so it is dark on Light and Flashbang.
  */
 @Composable
 fun SplitDrawerSettingsIcon(modifier: Modifier = Modifier) {
     val color = LocalSurface.current.content
-    val cog = remember { PathParser().parsePathString(SETTINGS_COG_PATH).toPath() }
+    val cog = remember {
+        PathParser().parsePathString(COG_PATH).toPath().apply { fillType = PathFillType.EvenOdd }
+    }
     Canvas(modifier.fillMaxSize()) {
         val unit = size.minDimension / 24f
-        // Bottom-right half-plane of the divider line x + y = 24.
-        val lowerRight = Path().apply {
-            moveTo(24f * unit, 0f)
-            lineTo(24f * unit, 24f * unit)
-            lineTo(0f, 24f * unit)
+        val upperLeft = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(GRID_CUT * unit, 0f)
+            lineTo(0f, GRID_CUT * unit)
             close()
         }
-        clipPath(lowerRight) {
-            val s = COG_SCALE
-            translate(left = (COG_CENTER - 12f * s) * unit, top = (COG_CENTER - 12f * s) * unit) {
-                scale(scale = s * unit, pivot = Offset.Zero) {
-                    drawPath(cog, color)
+        clipPath(upperLeft) {
+            for (i in 0..2) {
+                for (j in 0..2) {
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset((GRID_ORIGIN + i * GRID_PITCH) * unit, (GRID_ORIGIN + j * GRID_PITCH) * unit),
+                        size = Size(GRID_CELL * unit, GRID_CELL * unit),
+                        cornerRadius = CornerRadius(GRID_CORNER * unit),
+                    )
                 }
             }
         }
-        drawLine(
-            color = color,
-            start = Offset(DIVIDER_START * unit, (24f - DIVIDER_START) * unit),
-            end = Offset(DIVIDER_END * unit, (24f - DIVIDER_END) * unit),
-            strokeWidth = DIVIDER_WIDTH * unit,
-            cap = StrokeCap.Round,
-        )
-        val cell = GRID_SIDE / 2f
-        val square = cell * 0.74f
-        val inset = (cell - square) / 2f
-        for (i in 0..1) {
-            for (j in 0..1) {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset((GRID_ORIGIN + i * cell + inset) * unit, (GRID_ORIGIN + j * cell + inset) * unit),
-                    size = Size(square * unit, square * unit),
-                    cornerRadius = CornerRadius(0.6f * unit),
-                )
+        val lowerRight = Path().apply {
+            moveTo(24f * unit, (COG_CUT - 24f) * unit)
+            lineTo(24f * unit, 24f * unit)
+            lineTo((COG_CUT - 24f) * unit, 24f * unit)
+            close()
+        }
+        clipPath(lowerRight) {
+            scale(scale = unit, pivot = Offset.Zero) {
+                drawPath(cog, color)
             }
         }
     }

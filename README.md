@@ -43,6 +43,10 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.7: split grid + cog drawer button icon
+
+- Replaced the round drawer/Settings button icon with PSY's split design: a 3x3 grid of rounded squares (upper-left) and an 8-tooth cog (lower-right), separated by a transparent 45-degree band.
+
 ## 0.7.6: two-tone icon fix
 
 - Fixed the icon's two-tone look: the 42% alpha now sits on each path (`strokeAlpha`/`fillAlpha`) instead of an unsupported group alpha that Android ignored.
