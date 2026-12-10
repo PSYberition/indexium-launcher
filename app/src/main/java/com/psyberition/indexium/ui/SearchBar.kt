@@ -154,7 +154,8 @@ fun BottomBar(
             hint = hint,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(SearchBarSideMargin))
+        // Same gap as between grid cards, so the pill and button read as one grouped block.
+        Spacer(Modifier.width(CardSpacing))
         RoundButton(buttonIcon, buttonDescription, onButton, onLongClick = onButtonLongClick)
     }
 }

@@ -103,4 +103,22 @@ class HistoryTest {
         val stored = listOf(alexDm, mail)
         assertEquals(listOf(mail), History.historyPageKeys(stored, links, listOf(alex), showFavorites = false))
     }
+
+    @Test fun excludeFavoritesDefaultsToOn() {
+        assertEquals(true, History.resolveExcludeFavorites(excludeSaved = null, legacyShowSaved = null))
+    }
+
+    @Test fun legacyShowFavoritesOnBecomesExcludeOff() {
+        // 0.6.2 user turned "Show favorites in history" on, so favorites stay listed.
+        assertEquals(false, History.resolveExcludeFavorites(excludeSaved = null, legacyShowSaved = true))
+    }
+
+    @Test fun legacyShowFavoritesOffBecomesExcludeOn() {
+        assertEquals(true, History.resolveExcludeFavorites(excludeSaved = null, legacyShowSaved = false))
+    }
+
+    @Test fun savedExcludeFavoritesWinsOverLegacy() {
+        assertEquals(false, History.resolveExcludeFavorites(excludeSaved = false, legacyShowSaved = false))
+        assertEquals(true, History.resolveExcludeFavorites(excludeSaved = true, legacyShowSaved = true))
+    }
 }

@@ -62,6 +62,14 @@ object History {
         return keys.filter { it !in dock }
     }
 
+    /**
+     * The "Exclude favorites" setting (on by default) as it should be for saved preferences.
+     * [excludeSaved] is the 0.6.3+ value, or null if never written. [legacyShowSaved] is the 0.6.2
+     * "Show favorites in history" value, which meant the opposite, or null if never written.
+     */
+    fun resolveExcludeFavorites(excludeSaved: Boolean?, legacyShowSaved: Boolean?): Boolean =
+        excludeSaved ?: legacyShowSaved?.let { !it } ?: true
+
     fun encode(history: List<String>): String = history.joinToString("\n")
 
     fun decode(text: String?, max: Int = MAX_ENTRIES): List<String> =

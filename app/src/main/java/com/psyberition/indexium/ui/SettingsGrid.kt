@@ -68,7 +68,7 @@ object SettingId {
     const val ResetHistory = "reset_history"
     const val CompactSearchBar = "compact_search_bar"
     const val ColoredCards = "colored_cards"
-    const val ShowFavoritesInHistory = "show_favorites_in_history"
+    const val ExcludeFavorites = "exclude_favorites"
     const val SurfaceStyle = "surface_style"
     const val About = "about"
 }
@@ -92,7 +92,7 @@ fun buildSettingEntries(
     shortcutsEnabled: Boolean = false,
     shortcutsAccess: Boolean = true,
     compactSearchBar: Boolean = false,
-    showFavoritesInHistory: Boolean = false,
+    excludeFavorites: Boolean = true,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
 ): List<SettingEntry> = listOf(
     SettingEntry(
@@ -122,15 +122,15 @@ fun buildSettingEntries(
     SettingEntry("header_appearance", "Appearance", SettingKind.Header),
     SettingEntry(
         SettingId.ResetHistory, "Reset history", SettingKind.Action,
-        subtitle = "Clear recent apps, contacts and shortcuts",
+        subtitle = "Clear recent items",
         keywords = "history reset clear recent recents",
         iconRes = R.drawable.ic_delete,
     ),
     SettingEntry(
-        SettingId.ShowFavoritesInHistory, "Show favorites in history", SettingKind.Toggle,
-        subtitle = "List dock favorites on the History page",
+        SettingId.ExcludeFavorites, "Exclude favorites", SettingKind.Toggle,
+        subtitle = "Hide dock items here",
         keywords = "history favorites dock show include hide exclude",
-        checked = showFavoritesInHistory,
+        checked = excludeFavorites,
     ),
     SettingEntry("header_history", "History", SettingKind.Header),
     SettingEntry(

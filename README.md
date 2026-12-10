@@ -43,6 +43,15 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.6.3: tighter search bar gap, Exclude favorites
+
+- **Search bar gap**: the gap between the search pill and its round button is now 6dp, the same as
+  the spacing between grid cards (it was 12dp). The outer side margins stay 12dp.
+- **Settings > History**: "Show favorites in history" is now **Exclude favorites**, and it is on by
+  default. On hides favorites from the History page; off lists them. A value saved in 0.6.2 is
+  carried over inverted, so History shows the same items as before. Both History rows have short
+  descriptions: Reset history is "Clear recent items", Exclude favorites is "Hide dock items here".
+
 ## 0.6.2: favorites hidden from History, grouped search bar corners, surface styles
 
 - **Favorites in History**: by default, items in the favorites dock are hidden from the History

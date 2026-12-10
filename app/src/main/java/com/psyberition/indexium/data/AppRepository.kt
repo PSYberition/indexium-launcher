@@ -80,13 +80,29 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_COMPACT_SEARCH_BAR, on).apply()
     }
 
-    /** "Show favorites in history": off by default, so dock favorites are hidden from the History page. */
-    private val _showFavoritesInHistory = MutableStateFlow(prefs.getBoolean(PREF_SHOW_FAVORITES_IN_HISTORY, false))
-    val showFavoritesInHistory: StateFlow<Boolean> = _showFavoritesInHistory.asStateFlow()
+    /** "Exclude favorites": on by default, so dock favorites are hidden from the History page. */
+    private val _excludeFavorites = MutableStateFlow(loadExcludeFavorites())
+    val excludeFavorites: StateFlow<Boolean> = _excludeFavorites.asStateFlow()
 
-    fun setShowFavoritesInHistory(on: Boolean) {
-        _showFavoritesInHistory.value = on
-        prefs.edit().putBoolean(PREF_SHOW_FAVORITES_IN_HISTORY, on).apply()
+    fun setExcludeFavorites(on: Boolean) {
+        _excludeFavorites.value = on
+        prefs.edit().putBoolean(PREF_EXCLUDE_FAVORITES, on).apply()
+    }
+
+    /**
+     * Reads "Exclude favorites". A 0.6.2 "Show favorites in history" value is carried over inverted
+     * into the new key (and the old key removed), so History shows the same items as before.
+     */
+    private fun loadExcludeFavorites(): Boolean {
+        val excludeSaved = if (prefs.contains(PREF_EXCLUDE_FAVORITES)) prefs.getBoolean(PREF_EXCLUDE_FAVORITES, true) else null
+        val legacyShowSaved = if (prefs.contains(PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY)) {
+            prefs.getBoolean(PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY, false)
+        } else null
+        val exclude = History.resolveExcludeFavorites(excludeSaved, legacyShowSaved)
+        if (legacyShowSaved != null) {
+            prefs.edit().putBoolean(PREF_EXCLUDE_FAVORITES, exclude).remove(PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY).apply()
+        }
+        return exclude
     }
 
     /** The look of the search pill, Settings cards and dialogs. */
@@ -372,7 +388,8 @@ class AppRepository(
         const val PREF_ICON_FORCE = "icon_force"
         const val PREF_COLORED_CARDS = "colored_cards"
         const val PREF_COMPACT_SEARCH_BAR = "compact_search_bar"
-        const val PREF_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
+        const val PREF_EXCLUDE_FAVORITES = "exclude_favorites"
+        const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60

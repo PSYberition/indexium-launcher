@@ -61,9 +61,9 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     /** The history page: recent launches as cards, built off the main thread whenever something changes. */
     val history: StateFlow<HistoryState> = combine(
-        directory, historyStore.entries, historyStore.loaded, favoriteStore.entries, repository.showFavoritesInHistory,
-    ) { dir, stored, loaded, favorites, showFavorites ->
-        HistoryState(items = dir.history(stored, favorites, showFavorites), ready = loaded && dir.apps.isNotEmpty())
+        directory, historyStore.entries, historyStore.loaded, favoriteStore.entries, repository.excludeFavorites,
+    ) { dir, stored, loaded, favorites, excludeFavorites ->
+        HistoryState(items = dir.history(stored, favorites, showFavorites = !excludeFavorites), ready = loaded && dir.apps.isNotEmpty())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HistoryState(emptyList(), false))
 
     /** The favorites dock's items in order, built off the main thread whenever something changes. */
@@ -119,8 +119,8 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val compactSearchBar: StateFlow<Boolean> = repository.compactSearchBar
     fun setCompactSearchBar(on: Boolean) = repository.setCompactSearchBar(on)
 
-    val showFavoritesInHistory: StateFlow<Boolean> = repository.showFavoritesInHistory
-    fun setShowFavoritesInHistory(on: Boolean) = repository.setShowFavoritesInHistory(on)
+    val excludeFavorites: StateFlow<Boolean> = repository.excludeFavorites
+    fun setExcludeFavorites(on: Boolean) = repository.setExcludeFavorites(on)
 
     val surfaceStyle: StateFlow<SurfaceStyle> = repository.surfaceStyle
     fun setSurfaceStyle(style: SurfaceStyle) = repository.setSurfaceStyle(style)

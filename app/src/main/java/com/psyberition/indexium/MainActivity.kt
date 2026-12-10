@@ -346,11 +346,11 @@ private fun SettingsScreen(
     val gridState = rememberLazyListState()
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
-    val showFavoritesInHistory by viewModel.showFavoritesInHistory.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, showFavoritesInHistory, surfaceStyle) {
+    val excludeFavorites by viewModel.excludeFavorites.collectAsState()
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            showFavoritesInHistory, surfaceStyle,
+            excludeFavorites, surfaceStyle,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -410,7 +410,7 @@ private fun SettingsScreen(
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)
                 SettingId.CompactSearchBar -> viewModel.setCompactSearchBar(!compactSearchBar)
-                SettingId.ShowFavoritesInHistory -> viewModel.setShowFavoritesInHistory(!showFavoritesInHistory)
+                SettingId.ExcludeFavorites -> viewModel.setExcludeFavorites(!excludeFavorites)
                 SettingId.ResetHistory -> dialog = SettingsDialog.ResetHistory
                 SettingId.Contacts -> onToggleContacts()
                 SettingId.Shortcuts -> onToggleShortcuts()
