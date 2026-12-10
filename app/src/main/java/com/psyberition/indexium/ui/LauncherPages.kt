@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
+import com.psyberition.indexium.data.SearchApp
 import com.psyberition.indexium.data.SearchButtonTap
 import com.psyberition.indexium.data.searchButtonTap
 
@@ -57,7 +58,6 @@ fun HistoryScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var overlay by remember { mutableStateOf<Overlay?>(null) }
-    var searchOptions by remember { mutableStateOf(false) }
 
     val searching = query.isNotBlank()
     val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
@@ -68,7 +68,10 @@ fun HistoryScreen(
     val favorites by viewModel.favorites.collectAsState()
     val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
     val dockItems = remember(favorites, capacity) { favorites.take(capacity) }
-    val dockHeight = if (dockItems.isEmpty()) 0.dp else cardHeight(iconSize)
+    // While searching, the search apps bar takes the dock's place.
+    val searchApps = rememberSearchAppsBar(viewModel)
+    val showSearchApps = searching && searchApps.isNotEmpty()
+    val dockHeight = if (if (searching) showSearchApps else dockItems.isNotEmpty()) cardHeight(iconSize) else 0.dp
 
     // Back clears the search; with nothing to clear it does nothing (this is the home screen).
     BackHandler {
@@ -84,19 +87,27 @@ fun HistoryScreen(
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
     val dockActions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Dock)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
-    SearchTargetsOverlay(
-        visible = searchOptions,
-        setVisible = { searchOptions = it },
-        query = query,
-        vm = viewModel,
-        onRan = { onQueryChange("") },
-    )
+
+    fun runInSearchApp(app: SearchApp) {
+        viewModel.runAppSearch(app, query)
+        onQueryChange("")
+    }
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
         dockHeight = dockHeight,
         dock = {
-            FavoritesDock(
+            if (searching) {
+                SearchAppsBar(
+                    apps = searchApps,
+                    coloredCards = coloredCards,
+                    iconSize = iconSize,
+                    capacity = capacity,
+                    actions = dockActions,
+                    iconEpoch = iconEpoch,
+                    onPick = ::runInSearchApp,
+                )
+            } else FavoritesDock(
                 items = dockItems,
                 coloredCards = coloredCards,
                 iconSize = iconSize,
@@ -119,14 +130,13 @@ fun HistoryScreen(
                 onButtonLongClick = onOpenSettings,
                 idleIcon = { SplitDrawerSettingsIcon() },
                 onSearch = {
-                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), webSearchWhenEmpty = true)) {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = true)) {
                         SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
-                        SearchButtonTap.WebSearch -> runDefaultSearch(query) { onQueryChange("") }
+                        SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { onQueryChange("") }
                         SearchButtonTap.Nothing -> Unit
                     }
                 },
-                onSearchLongClick = { searchOptions = true },
-                searchDescription = "Open top result or search the web (hold for search options)",
+                searchDescription = "Open top result or search in the default search app",
             )
         },
     ) { frost, padding ->
@@ -168,6 +178,7 @@ fun AppDrawerScreen(
     viewModel: AppListViewModel,
     iconEpoch: Int,
     iconLarge: Boolean,
+    coloredCards: Boolean,
     searchBarHeight: Dp,
     onBack: () -> Unit,
 ) {
@@ -190,18 +201,30 @@ fun AppDrawerScreen(
 
     val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
-    var searchOptions by remember { mutableStateOf(false) }
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
-    SearchTargetsOverlay(
-        visible = searchOptions,
-        setVisible = { searchOptions = it },
-        query = query,
-        vm = viewModel,
-        onRan = { query = "" },
-    )
+    // The search apps bar, in the same spot above the pill as History's dock.
+    val searchApps = rememberSearchAppsBar(viewModel)
+    val showSearchApps = query.isNotBlank() && searchApps.isNotEmpty()
+    val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
+    val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
+        dockHeight = if (showSearchApps) cardHeight(iconSize) else 0.dp,
+        dock = {
+            SearchAppsBar(
+                apps = searchApps,
+                coloredCards = coloredCards,
+                iconSize = iconSize,
+                capacity = capacity,
+                actions = actions,
+                iconEpoch = iconEpoch,
+                onPick = { app ->
+                    viewModel.runAppSearch(app, query)
+                    query = ""
+                },
+            )
+        },
         bottomBar = {
             BottomBar(
                 query = query,
@@ -211,14 +234,13 @@ fun AppDrawerScreen(
                 onButton = back,
                 idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
                 onSearch = {
-                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), webSearchWhenEmpty = true)) {
+                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = true)) {
                         SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
-                        SearchButtonTap.WebSearch -> runDefaultSearch(query) { query = "" }
+                        SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { query = "" }
                         SearchButtonTap.Nothing -> Unit
                     }
                 },
-                onSearchLongClick = { searchOptions = true },
-                searchDescription = "Open top app or search the web (hold for search options)",
+                searchDescription = "Open top app or search in the default search app",
             )
         },
     ) { frost, padding ->
@@ -226,7 +248,7 @@ fun AppDrawerScreen(
             items = items,
             actions = actions,
             iconEpoch = iconEpoch,
-            iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize,
+            iconSize = iconSize,
             state = gridState,
             modifier = frost,
             contentPadding = padding,

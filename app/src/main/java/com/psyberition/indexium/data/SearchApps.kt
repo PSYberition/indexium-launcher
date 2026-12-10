@@ -1,0 +1,187 @@
+package com.psyberition.indexium.data
+
+import android.app.SearchManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+
+/** An installed app that can run a text search (an "app search"). */
+data class SearchApp(
+    val packageName: String,
+    /** The app's own label. */
+    val label: String,
+    /** How the query is handed to the app. */
+    val launch: SearchLaunch,
+) {
+    /** Stable id used to remember the default search app in prefs. */
+    val key: String get() = "$APP_PREFIX$packageName"
+
+    companion object {
+        const val APP_PREFIX = "app:"
+    }
+}
+
+/** How a [SearchApp] receives the query. */
+sealed interface SearchLaunch {
+    /** [action] (ACTION_WEB_SEARCH or ACTION_SEARCH) sent to one activity, query in SearchManager.QUERY. */
+    data class IntentAction(val action: String, val className: String) : SearchLaunch
+
+    /** A deep link with the query (market://search?q=, geo:0,0?q=, spotify:search:). */
+    data class DeepLink(val template: String) : SearchLaunch
+}
+
+/** Well-known apps with their own search deep links, added when installed and not found otherwise. */
+enum class KnownSearchApp(val packageName: String, val launch: SearchLaunch) {
+    PlayStore("com.android.vending", SearchLaunch.DeepLink("market://search?q={q}")),
+    GoogleMaps("com.google.android.apps.maps", SearchLaunch.DeepLink("geo:0,0?q={q}")),
+    YouTube("com.google.android.youtube", SearchLaunch.IntentAction(Intent.ACTION_SEARCH, "")),
+    Spotify("com.spotify.music", SearchLaunch.DeepLink("spotify:search:{q}")),
+}
+
+object SearchApps {
+    const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
+
+    /** Old 0.7.0 web-provider defaults mapped to the app that replaces them. */
+    private val LEGACY_WEB_DEFAULTS = mapOf(
+        "web:google" to GOOGLE_APP_PACKAGE,
+        "web:duckduckgo" to "com.duckduckgo.mobile.android",
+        "web:bing" to "com.microsoft.bing",
+        "web:brave" to "com.brave.browser",
+        "web:youtube" to "com.google.android.youtube",
+        "web:wikipedia" to "org.wikipedia",
+        "web:maps" to "com.google.android.apps.maps",
+        "web:play" to "com.android.vending",
+    )
+
+    /**
+     * Merges search apps found from different sources into one entry per package (the first source
+     * wins), drops Indexium itself, and sorts them: the Google app first, then by label.
+     */
+    fun merge(found: List<SearchApp>, ownPackage: String): List<SearchApp> =
+        found.asSequence()
+            .filter { it.packageName != ownPackage }
+            .distinctBy { it.packageName }
+            .sortedWith(compareBy<SearchApp> { it.packageName != GOOGLE_APP_PACKAGE }.thenBy { it.label.lowercase() })
+            .toList()
+
+    /**
+     * The default search app. A saved app key is used while that app is still available. An old
+     * web-provider value is mapped to its app when installed. Otherwise (or when unset) the Google
+     * app if installed, else the first available app; null when there are no search apps.
+     */
+    fun defaultApp(apps: List<SearchApp>, savedKey: String?): SearchApp? {
+        if (apps.isEmpty()) return null
+        val wanted = when {
+            savedKey == null -> null
+            savedKey.startsWith("web:") -> LEGACY_WEB_DEFAULTS[savedKey]?.let { SearchApp.APP_PREFIX + it }
+            else -> savedKey
+        }
+        apps.firstOrNull { it.key == wanted }?.let { return it }
+        return apps.firstOrNull { it.packageName == GOOGLE_APP_PACKAGE } ?: apps.first()
+    }
+
+    /** [apps] with the default app moved to the front (the search apps bar order). */
+    fun defaultFirst(apps: List<SearchApp>, default: SearchApp?): List<SearchApp> {
+        if (default == null) return apps
+        val first = apps.firstOrNull { it.packageName == default.packageName } ?: return apps
+        return listOf(first) + apps.filter { it.packageName != first.packageName }
+    }
+}
+
+/** What tapping the magnifier button does while the search pill has text. */
+enum class SearchButtonTap {
+    /** Open the top result (History and drawer) or the top matching setting (Settings). */
+    OpenTopResult,
+
+    /** Run the query in the default search app. */
+    DefaultSearchApp,
+
+    /** Nothing to do. */
+    Nothing,
+}
+
+/**
+ * The magnifier tap. A blank query (empty or whitespace) does nothing. Otherwise the top result is
+ * opened when there is one, like pressing Enter; with no results, the default search app is used on
+ * pages that allow it (History and the drawer, not the settings search).
+ */
+fun searchButtonTap(query: String, hasTopResult: Boolean, searchAppWhenEmpty: Boolean): SearchButtonTap = when {
+    query.isBlank() -> SearchButtonTap.Nothing
+    hasTopResult -> SearchButtonTap.OpenTopResult
+    searchAppWhenEmpty -> SearchButtonTap.DefaultSearchApp
+    else -> SearchButtonTap.Nothing
+}
+
+/**
+ * Percent-encodes [value] for use in a URL (RFC 3986): unreserved characters stay, everything else
+ * becomes UTF-8 %XX. Spaces become %20, so "+" in the query stays a plus sign.
+ */
+fun encodeQueryComponent(value: String): String {
+    val out = StringBuilder()
+    for (byte in value.toByteArray(Charsets.UTF_8)) {
+        val c = byte.toInt() and 0xFF
+        val ch = c.toChar()
+        if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '.' || ch == '_' || ch == '~') {
+            out.append(ch)
+        } else {
+            out.append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+        }
+    }
+    return out.toString()
+}
+
+private const val HEX = "0123456789ABCDEF"
+
+/** Finds installed apps that can run a text search, and opens them with a query. */
+object SearchAppLauncher {
+
+    fun installedApps(context: Context): List<SearchApp> {
+        val pm = context.packageManager
+        val found = ArrayList<SearchApp>()
+        // Declared search handlers first, so they win over the deep-link fallbacks.
+        for (action in listOf(Intent.ACTION_WEB_SEARCH, Intent.ACTION_SEARCH)) {
+            val results = runCatching { pm.queryIntentActivities(Intent(action), 0) }.getOrDefault(emptyList())
+            for (ri in results) {
+                val info = ri.activityInfo ?: continue
+                if (!info.exported) continue
+                val label = appLabel(pm, info.packageName) ?: continue
+                found += SearchApp(info.packageName, label, SearchLaunch.IntentAction(action, info.name))
+            }
+        }
+        for (known in KnownSearchApp.entries) {
+            if (!isInstalled(pm, known.packageName)) continue
+            val label = appLabel(pm, known.packageName) ?: continue
+            // An empty class name means "target the package" (YouTube: ACTION_SEARCH to the app).
+            found += SearchApp(known.packageName, label, known.launch)
+        }
+        return SearchApps.merge(found, context.packageName)
+    }
+
+    private fun appLabel(pm: PackageManager, pkg: String): String? =
+        runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+
+    private fun isInstalled(pm: PackageManager, pkg: String): Boolean =
+        runCatching { pm.getApplicationInfo(pkg, 0) }.isSuccess
+
+    /** Runs [query] in [app]. False if nothing could open it. */
+    fun search(context: Context, app: SearchApp, query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        val intent = when (val launch = app.launch) {
+            is SearchLaunch.IntentAction -> {
+                val i = Intent(launch.action).putExtra(SearchManager.QUERY, q)
+                if (launch.className.isEmpty() || launch.className == app.packageName) i.setPackage(app.packageName)
+                else i.setComponent(ComponentName(app.packageName, launch.className))
+            }
+            is SearchLaunch.DeepLink ->
+                Intent(Intent.ACTION_VIEW, Uri.parse(launch.template.replace("{q}", encodeQueryComponent(q))))
+                    .setPackage(app.packageName)
+        }
+        return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+}
+
+/** Prefix of the icon key used to load a search app's own icon (shaped like app icons). */
+const val SEARCH_APP_ICON_PREFIX = "searchapp:"

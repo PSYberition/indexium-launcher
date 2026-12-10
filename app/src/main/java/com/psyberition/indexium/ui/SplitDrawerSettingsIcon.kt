@@ -5,20 +5,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 
-// Material Symbols paths (Apache-2.0), 24x24 viewport.
-private const val APPS_GRID_PATH =
-    "M4,8h4V4H4v4zM10,20h4v-4h-4v4zM4,20h4v-4H4v4zM4,14h4v-4H4v4zM10,14h4v-4h-4v4zM16,4v4h4V4h-4zM10,8h4V4h-4v4zM16,14h4v-4h-4v4zM16,20h4v-4h-4v4z"
+// Material Symbols settings cog (Apache-2.0), 24x24 viewport.
 private const val SETTINGS_COG_PATH =
     "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32" +
         "c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84" +
@@ -29,48 +26,65 @@ private const val SETTINGS_COG_PATH =
         "c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6" +
         "S13.98,15.6 12,15.6z"
 
-/** How much of the 24-unit glyph each small glyph uses inside its half. */
-private const val GLYPH_SCALE = 0.46f
+// Layout in a 24x24 space, matching PSY's sketch (preview: icon-preview/split-v2.png).
+/** Top-left corner and side of the 2x2 grid of squares. */
+private const val GRID_ORIGIN = 2.5f
+private const val GRID_SIDE = 8.5f
+/** Centre of the cog; it sits just below-right of the divider (x + y = 24), which cuts it. */
+private const val COG_CENTER = 14.5f
+private const val COG_SCALE = 0.62f
+/** The divider runs from (DIVIDER_START, 24 - DIVIDER_START) at the bottom-left to the top-right. */
+private const val DIVIDER_START = 1f
+private const val DIVIDER_END = 23f
+private const val DIVIDER_WIDTH = 1.2f
 
 /**
- * History's round-button icon: a circle split along the diagonal from top-left to bottom-right, with
- * a small app-grid glyph in the top-right half (tap: app drawer) and a small cog in the bottom-left
- * half (hold: Settings). Drawn in the surface's text colour, so it is dark on Light and Flashbang.
+ * History's round-button icon, after PSY's sketch: no enclosing circle. A 2x2 grid of four small
+ * squares sits in the top-left (tap: app drawer); a single diagonal divider runs from the bottom-left
+ * up to the top-right through the middle; a cog sits in the bottom-right (hold: Settings), cut by the
+ * divider so only its lower-right half shows, teeth pointing outwards. Drawn in the surface's text
+ * colour, so it is dark on Light and Flashbang.
  */
 @Composable
 fun SplitDrawerSettingsIcon(modifier: Modifier = Modifier) {
     val color = LocalSurface.current.content
-    val grid = remember { PathParser().parsePathString(APPS_GRID_PATH).toPath() }
     val cog = remember { PathParser().parsePathString(SETTINGS_COG_PATH).toPath() }
     Canvas(modifier.fillMaxSize()) {
         val unit = size.minDimension / 24f
-        val circle = Path().apply { addOval(Rect(Offset.Zero, size)) }
-        clipPath(circle) {
-            // The split: from just inside the top-left of the circle to just inside the bottom-right.
-            drawLine(
-                color = color.copy(alpha = 0.6f),
-                start = Offset(2.6f * unit, 2.6f * unit),
-                end = Offset(21.4f * unit, 21.4f * unit),
-                strokeWidth = 1f * unit,
-            )
-            drawGlyph(grid, color, centerX = 16f, centerY = 8f, unit = unit)
-            drawGlyph(cog, color, centerX = 8f, centerY = 16f, unit = unit)
+        // Bottom-right half-plane of the divider line x + y = 24.
+        val lowerRight = Path().apply {
+            moveTo(24f * unit, 0f)
+            lineTo(24f * unit, 24f * unit)
+            lineTo(0f, 24f * unit)
+            close()
         }
-        // Outline of the circle ties the two halves together.
-        drawCircle(
-            color = color.copy(alpha = 0.7f),
-            radius = size.minDimension / 2f - 0.6f * unit,
-            style = Stroke(width = 1.2f * unit),
+        clipPath(lowerRight) {
+            val s = COG_SCALE
+            translate(left = (COG_CENTER - 12f * s) * unit, top = (COG_CENTER - 12f * s) * unit) {
+                scale(scale = s * unit, pivot = Offset.Zero) {
+                    drawPath(cog, color)
+                }
+            }
+        }
+        drawLine(
+            color = color,
+            start = Offset(DIVIDER_START * unit, (24f - DIVIDER_START) * unit),
+            end = Offset(DIVIDER_END * unit, (24f - DIVIDER_END) * unit),
+            strokeWidth = DIVIDER_WIDTH * unit,
+            cap = StrokeCap.Round,
         )
-    }
-}
-
-private fun DrawScope.drawGlyph(path: Path, color: Color, centerX: Float, centerY: Float, unit: Float) {
-    // The glyph is 24 units; scale it and move its centre to (centerX, centerY) in 24-unit space.
-    val s = GLYPH_SCALE
-    translate(left = (centerX - 12f * s) * unit, top = (centerY - 12f * s) * unit) {
-        scale(scale = s * unit, pivot = Offset.Zero) {
-            drawPath(path, color)
+        val cell = GRID_SIDE / 2f
+        val square = cell * 0.74f
+        val inset = (cell - square) / 2f
+        for (i in 0..1) {
+            for (j in 0..1) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset((GRID_ORIGIN + i * cell + inset) * unit, (GRID_ORIGIN + j * cell + inset) * unit),
+                    size = Size(square * unit, square * unit),
+                    cornerRadius = CornerRadius(0.6f * unit),
+                )
+            }
         }
     }
 }

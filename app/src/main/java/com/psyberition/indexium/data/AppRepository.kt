@@ -114,9 +114,9 @@ class AppRepository(
         prefs.edit().putString(PREF_SURFACE_STYLE, style.name).apply()
     }
 
-    /** "Default search": key of the search target used when the magnifier finds no result. */
-    private val _defaultSearch = MutableStateFlow(prefs.getString(PREF_DEFAULT_SEARCH, null) ?: WebSearchProvider.Default.key)
-    val defaultSearch: StateFlow<String> = _defaultSearch.asStateFlow()
+    /** "Default search": key of the search app used when the magnifier finds no result (null = auto). */
+    private val _defaultSearch = MutableStateFlow<String?>(prefs.getString(PREF_DEFAULT_SEARCH, null))
+    val defaultSearch: StateFlow<String?> = _defaultSearch.asStateFlow()
 
     fun setDefaultSearch(key: String) {
         _defaultSearch.value = key
@@ -342,6 +342,11 @@ class AppRepository(
             }
         }
     }
+
+    /** A search app's own icon: its launcher icon, or the package icon if it has no launcher activity. */
+    fun searchAppIconDrawable(packageName: String): Drawable? =
+        packageIconDrawable(packageName, android.os.Process.myUserHandle())
+            ?: runCatching { appContext.packageManager.getApplicationIcon(packageName) }.getOrNull()
 
     /** The plain launcher icon of the first activity of [packageName], e.g. as a corner badge. */
     fun packageIconDrawable(packageName: String, user: UserHandle): Drawable? = runCatching {

@@ -43,6 +43,21 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.1: split icon redrawn, app-only search with a search apps bar
+
+- **History's round button**: redrawn after PSY's sketch, with no enclosing circle. A 2x2 grid of
+  squares sits top-left (tap: app drawer), a diagonal divider runs from bottom-left to top-right,
+  and a cog in the bottom-right (hold: Settings) is cut by the divider.
+- **App searches only**: the built-in web providers and the long-press search menu are gone. Search
+  targets are installed apps that handle a web or in-app search, plus Play Store, Google Maps,
+  YouTube and Spotify when installed, one entry per app with its own icon and label.
+- **Search apps bar**: while the pill has text, on History and in the drawer, it replaces the
+  favorites dock in the same unblurred spot and layout, default app first. Tapping an app runs the
+  query there and clears the search; more apps than fit scroll sideways.
+- **Magnifier**: tap opens the top result, or searches in the default search app when nothing
+  matches. Settings > Search > Default search lists only these apps (Google app by default; old
+  web-provider choices are mapped to their app).
+
 ## 0.7.0: magnifier search button, split drawer/settings icon, right-aligned menus
 
 - **Round button while typing**: once the search pill has text, the round button turns into a

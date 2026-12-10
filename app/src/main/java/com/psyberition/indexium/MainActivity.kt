@@ -42,9 +42,8 @@ import com.psyberition.indexium.data.SearchButtonTap
 import com.psyberition.indexium.data.searchButtonTap
 import com.psyberition.indexium.ui.DefaultSearchDialog
 import com.psyberition.indexium.ui.RoundButtonGlyph
-import com.psyberition.indexium.ui.SearchTargetsOverlay
-import com.psyberition.indexium.ui.rememberDefaultSearchTarget
-import com.psyberition.indexium.ui.rememberSearchCatalog
+import com.psyberition.indexium.ui.rememberDefaultSearchApp
+import com.psyberition.indexium.ui.rememberSearchApps
 import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
@@ -285,6 +284,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         iconEpoch = iconEpoch,
                         iconLarge = iconStyle.large,
+                        coloredCards = iconStyle.coloredCards,
                         searchBarHeight = barHeight,
                         onBack = { page = Page.Home },
                     )
@@ -347,9 +347,9 @@ private fun SettingsScreen(
     val shortcutsAccess by viewModel.shortcutsAccess.collectAsState()
     val iconPack by viewModel.iconPack.collectAsState()
     val iconPackLabel = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } ?: "System icons" }
-    val defaultSearchTarget = rememberDefaultSearchTarget(viewModel)
-    val defaultSearchLabel = defaultSearchTarget.label
-    val searchCatalog = rememberSearchCatalog(viewModel)
+    val defaultSearchTarget = rememberDefaultSearchApp(viewModel)
+    val defaultSearchLabel = defaultSearchTarget?.label ?: "None"
+    val searchCatalog = rememberSearchApps(viewModel)
 
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -368,14 +368,6 @@ private fun SettingsScreen(
         if (query.isBlank()) null else visible.firstOrNull { it.kind != SettingKind.Header }
     }
 
-    var searchOptions by remember { mutableStateOf(false) }
-    SearchTargetsOverlay(
-        visible = searchOptions,
-        setVisible = { searchOptions = it },
-        query = query,
-        vm = viewModel,
-        onRan = { query = "" },
-    )
 
     // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
@@ -416,9 +408,9 @@ private fun SettingsScreen(
             onDismiss = { dialog = null },
         )
         SettingsDialog.DefaultSearch -> DefaultSearchDialog(
-            targets = searchCatalog,
+            apps = searchCatalog,
             vm = viewModel,
-            selectedKey = defaultSearchTarget.key,
+            selectedKey = defaultSearchTarget?.key,
             onSelect = {
                 viewModel.setDefaultSearch(it.key)
                 dialog = null
@@ -460,17 +452,16 @@ private fun SettingsScreen(
                 query = query,
                 onQueryChange = { query = it },
                 onSearch = {
-                    when (searchButtonTap(query, hasTopResult = topSetting != null, webSearchWhenEmpty = false)) {
+                    when (searchButtonTap(query, hasTopResult = topSetting != null, searchAppWhenEmpty = false)) {
                         SearchButtonTap.OpenTopResult -> topSetting?.let { handlers.onClick(it.id) }
-                        SearchButtonTap.WebSearch, SearchButtonTap.Nothing -> Unit
+                        SearchButtonTap.DefaultSearchApp, SearchButtonTap.Nothing -> Unit
                     }
                 },
                 hint = "Search settings",
                 buttonDescription = "Back",
                 onButton = onBack,
                 idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
-                onSearchLongClick = { searchOptions = true },
-                searchDescription = "Open top setting (hold for search options)",
+                searchDescription = "Open top setting",
             )
         },
     ) { frost, padding ->

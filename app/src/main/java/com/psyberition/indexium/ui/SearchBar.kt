@@ -145,9 +145,8 @@ enum class RoundButtonIcon { Idle, Search }
 
 /**
  * The bottom bar shared by the pages: search pill plus a round button. While the pill has text the
- * button shows a magnifier: tap runs [onSearch] (same as the keyboard's Search key) and long-press
- * runs [onSearchLongClick] (the list of search options). With an empty pill it shows [idleIcon] and
- * uses [onButton] / [onButtonLongClick].
+ * button shows a magnifier: tap runs [onSearch] (same as the keyboard's Search key); it has no
+ * long-press action. With an empty pill it shows [idleIcon] and uses [onButton] / [onButtonLongClick].
  */
 @Composable
 fun BottomBar(
@@ -160,7 +159,6 @@ fun BottomBar(
     modifier: Modifier = Modifier,
     onButtonLongClick: (() -> Unit)? = null,
     idleIcon: @Composable () -> Unit,
-    onSearchLongClick: (() -> Unit)? = null,
     searchDescription: String = "Search",
 ) {
     // Whitespace alone does not count as typing: the magnifier would have nothing to search.
@@ -178,7 +176,7 @@ fun BottomBar(
         RoundButton(
             description = if (typing) searchDescription else buttonDescription,
             onClick = if (typing) onSearch else onButton,
-            onLongClick = if (typing) onSearchLongClick else onButtonLongClick,
+            onLongClick = if (typing) null else onButtonLongClick,
             icon = {
                 Crossfade(
                     targetState = if (typing) RoundButtonIcon.Search else RoundButtonIcon.Idle,
