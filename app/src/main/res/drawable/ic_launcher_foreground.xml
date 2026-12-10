@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder mark: three index lines with square bullets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="@color/icon_foreground" android:pathData="M34,36h6v6h-6z M44,36h30v6h-30z" />
+    <path android:fillColor="@color/icon_foreground" android:pathData="M34,51h6v6h-6z M44,51h30v6h-30z" />
+    <path android:fillColor="@color/icon_foreground" android:pathData="M34,66h6v6h-6z M44,66h30v6h-30z" />
+</vector>
