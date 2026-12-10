@@ -2,7 +2,6 @@ package com.psyberition.indexium.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,8 +34,8 @@ import com.psyberition.indexium.data.AppEntry
 private const val GridColumns = 2
 
 /**
- * Scrolling two-column grid of apps, A to Z left to right, row by row. Each app is a rounded
- * pastel card. Cards in the left column put the icon on the outer (left) edge with the label
+ * Scrolling two-column grid of apps, A to Z left to right, row by row. Each app is a
+ * transparent rounded card (no fill; press ripple is clipped to the rounded shape). Cards in the left column put the icon on the outer (left) edge with the label
  * after it; cards in the right column are mirrored, with the label right-aligned and the icon
  * on the outer (right) edge. Designed to be reused later as the app drawer.
  */
@@ -87,7 +86,6 @@ private fun AppCard(
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(CardColor)
             .clickable(onClick = onClick)
             .padding(horizontal = CardInnerHorizontalPadding, vertical = CardInnerVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +108,7 @@ private fun AppLabel(label: String, textAlign: TextAlign, modifier: Modifier = M
         text = label,
         modifier = modifier,
         color = CardTextColor,
-        style = MaterialTheme.typography.bodyLarge,
+        style = MaterialTheme.typography.bodyLarge.copy(shadow = LabelShadow),
         textAlign = textAlign,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
