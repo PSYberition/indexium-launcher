@@ -32,3 +32,20 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 1. Sideload the debug APK (`adb install app-debug.apk`, or open it on the phone).
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
+
+## Search, contacts and links (0.4.0)
+
+- Typing in the bottom pill filters apps (prefix matches first). Two optional sources, both **off by
+  default** under Settings > Search:
+  - **Contacts** asks for `READ_CONTACTS` only when switched on. Tapping a contact opens a mini contact
+    card (call and message per number, email, linked items, Open in Contacts).
+  - **App shortcuts** reads dynamic, manifest, pinned and cached shortcuts through
+    `LauncherApps.getShortcuts` (Discord DMs are cached shortcuts). Android only allows this for the
+    default home app.
+- **Links** merge things into one contact until unlinked: long-press a contact for "Link app or
+  contact", or long-press an app or shortcut for "Link to contact". Linked shortcuts and secondary
+  contacts are hidden from results; linked apps stay in the app list. "Custom link…" takes a label plus a
+  URL / deep link and/or an app to open it with. Links are stored in SharedPreferences (`links_json`).
+- Titles take up to three lines; a row's two cards share the taller card's height.
+
+Unit tests (`./gradlew testDebugUnitTest`) cover the search filter, the link rules and the row grouping.
