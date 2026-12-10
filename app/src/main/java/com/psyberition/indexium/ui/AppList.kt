@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -34,10 +35,26 @@ import com.psyberition.indexium.data.AppEntry
 private const val GridColumns = 2
 
 /**
- * Scrolling two-column grid of apps, A to Z left to right, row by row. Each app is a
- * transparent rounded card (no fill; press ripple is clipped to the rounded shape). Cards in the left column put the icon on the outer (left) edge with the label
- * after it; cards in the right column are mirrored, with the label right-aligned and the icon
- * on the outer (right) edge. Designed to be reused later as the app drawer.
+ * Scrolling two-column grid of apps that fills from the bottom up, right to left. In A to Z order
+ * the layout is:
+ * ```
+ * 4 3
+ * 2 1
+ * ```
+ * App 1 (A) sits bottom-right, nearest the search bar; app 2 is bottom-left; app 3 above app 1,
+ * and so on upward. Later letters are reached by scrolling up. A trailing odd app sits alone in
+ * the right column of the top row.
+ *
+ * Implemented with reverseLayout = true (first item anchored at the bottom, initial scroll at the
+ * bottom) over a re-ordered list of cells: within each pair the two apps are swapped so the
+ * earlier one lands in the right column, and an odd last app gets an empty placeholder on its
+ * left.
+ *
+ * Each app is a transparent rounded card (no fill; press ripple is clipped to the rounded shape).
+ * Outer-icon rule by column, regardless of order: left-column cards put the icon on the outer
+ * (left) edge with the label after it; right-column cards are mirrored, with the label
+ * right-aligned and the icon on the outer (right) edge. Designed to be reused later as the app
+ * drawer.
  */
 @Composable
 fun AppList(
@@ -49,10 +66,12 @@ fun AppList(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyGridState = rememberLazyGridState(),
 ) {
+    val cells = remember(apps) { bottomUpCells(apps) }
     LazyVerticalGrid(
         columns = GridCells.Fixed(GridColumns),
         modifier = modifier.fillMaxSize(),
         state = state,
+        reverseLayout = true,
         contentPadding = PaddingValues(
             start = CardHorizontalMargin,
             end = CardHorizontalMargin,
@@ -62,16 +81,46 @@ fun AppList(
         horizontalArrangement = Arrangement.spacedBy(CardSpacing),
         verticalArrangement = Arrangement.spacedBy(CardSpacing),
     ) {
-        itemsIndexed(apps, key = { _, entry -> entry.key }) { index, entry ->
-            AppCard(
-                entry = entry,
-                iconOnRight = index % GridColumns == GridColumns - 1,
-                cachedIcon = cachedIcon,
-                loadIcon = loadIcon,
-                onClick = { onAppClick(entry) },
-            )
+        itemsIndexed(
+            cells,
+            key = { index, cell -> if (cell is GridCell.App) cell.entry.key else "placeholder-$index" },
+            contentType = { _, cell -> if (cell is GridCell.App) "app" else "placeholder" },
+        ) { index, cell ->
+            when (cell) {
+                is GridCell.App -> AppCard(
+                    entry = cell.entry,
+                    iconOnRight = index % GridColumns == GridColumns - 1,
+                    cachedIcon = cachedIcon,
+                    loadIcon = loadIcon,
+                    onClick = { onAppClick(cell.entry) },
+                )
+                GridCell.Placeholder -> Spacer(Modifier)
+            }
         }
     }
+}
+
+/** A grid slot: an app, or an empty slot used to push a lone trailing app into the right column. */
+private sealed interface GridCell {
+    data class App(val entry: AppEntry) : GridCell
+    data object Placeholder : GridCell
+}
+
+/**
+ * Re-orders A to Z [apps] for a reversed two-column grid so the screen reads, bottom row first,
+ * right to left: [b, a, d, c, ..., placeholder?, last]. See [AppList].
+ */
+private fun bottomUpCells(apps: List<AppEntry>): List<GridCell> {
+    val cells = ArrayList<GridCell>(apps.size + 1)
+    var i = 0
+    while (i < apps.size) {
+        val right = apps[i]
+        val left = apps.getOrNull(i + 1)
+        cells += if (left != null) GridCell.App(left) else GridCell.Placeholder
+        cells += GridCell.App(right)
+        i += GridColumns
+    }
+    return cells
 }
 
 @Composable

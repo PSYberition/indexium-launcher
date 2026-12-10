@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,10 @@ import com.psyberition.indexium.ui.SearchBar
 import com.psyberition.indexium.ui.SearchBarBottomMargin
 import com.psyberition.indexium.ui.SearchBarHeight
 import com.psyberition.indexium.ui.SearchBarSideMargin
-import com.psyberition.indexium.ui.StatusBarFrost
+import com.psyberition.indexium.ui.EdgeFrost
+import com.psyberition.indexium.ui.FrostEdge
+import com.psyberition.indexium.ui.BottomFrostExtraHeight
+import com.psyberition.indexium.ui.TopFrostExtraHeight
 import com.psyberition.indexium.ui.TopContentExtraPadding
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -112,6 +117,10 @@ class MainActivity : ComponentActivity() {
                 val bottomInset = WindowInsets.ime.union(WindowInsets.navigationBars)
                     .asPaddingValues().calculateBottomPadding()
 
+                // From the screen bottom to the top of the search pill.
+                val searchAreaBottom = bottomInset + SearchBarBottomMargin + SearchBarHeight +
+                    CardSpacing * 2
+
                 var query by rememberSaveable { mutableStateOf("") }
                 val keyboard = LocalSoftwareKeyboardController.current
                 val focusManager = LocalFocusManager.current
@@ -147,16 +156,29 @@ class MainActivity : ComponentActivity() {
                         onAppClick = viewModel::launch,
                         state = gridState,
                         modifier = Modifier.hazeSource(hazeState),
-                        // Starts a little under the weak lower part of the frost; scrolls under it.
+                        // Reversed grid: bottom padding sits before the first (bottom) row and
+                        // keeps it above the search pill; top padding is at the far end, which
+                        // scrolls under the top frost.
                         contentPadding = PaddingValues(
                             top = safe.calculateTopPadding() + TopContentExtraPadding,
-                            bottom = bottomInset + SearchBarBottomMargin + SearchBarHeight +
-                                CardSpacing * 2,
+                            bottom = searchAreaBottom,
                         ),
                     )
-                    StatusBarFrost(
+                    EdgeFrost(
                         hazeState = hazeState,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                        edge = FrostEdge.Bottom,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(searchAreaBottom + BottomFrostExtraHeight),
+                    )
+                    EdgeFrost(
+                        hazeState = hazeState,
+                        edge = FrostEdge.Top,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(safe.calculateTopPadding() + TopFrostExtraHeight),
                     )
                     SearchBar(
                         query = query,

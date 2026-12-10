@@ -47,22 +47,31 @@ val CardIconLabelSpacing = 10.dp
 /** App icon size inside a card. */
 val CardIconSize = 44.dp
 
-/** Tint of the frosted strip under the status bar (used with blur). */
-val StatusBarFrostTint = Color.Black.copy(alpha = 0.25f)
+// ---- Edge frost (top and bottom), modelled on the Grok chat fade ----
+// Each strip is a progressive blur plus a dark scrim, both strongest at the screen edge and easing
+// smoothly to zero at the inner end of the strip.
 
-/** Tint of the frosted strip on devices without blur (API < 31). */
-val StatusBarFrostFallbackTint = Color.Black.copy(alpha = 0.55f)
+/** Blur radius of the edge frost at full strength (at the screen edge). Was 28dp. */
+val EdgeFrostBlurRadius = 44.dp
+
+/** How far the top frost reaches below the status bar. Was 60dp. */
+val TopFrostExtraHeight = 140.dp
+
+/** How far the bottom frost reaches above the search pill (and its margins/insets). */
+val BottomFrostExtraHeight = 100.dp
+
+/** Darkness of the scrim at the screen edge, fading to 0 at the inner end of the strip. */
+val EdgeFrostScrimEdgeAlpha = 0.58f
+
+/** Tint inside the blur itself at full strength (devices with blur, API 31+). */
+val EdgeFrostTint = Color.Black.copy(alpha = 0.10f)
+
+/** Tint of the frost on devices without blur (API < 31). */
+val EdgeFrostFallbackTint = Color.Black.copy(alpha = 0.55f)
 
 /**
- * How far the frosted strip extends below the status bar. The blur is strongest at the top of the
- * screen and fades to nothing at the bottom of the strip. Was 10dp, then 30dp; doubled again to
- * 60dp for a longer, more gradual fade.
- */
-val StatusBarFrostExtraHeight = 60.dp
-
-/**
- * Extra space between the status bar and the first row of apps at rest. Half of the 30dp added
- * last time, so the first row starts partly under the weak lower part of the frost.
+ * Extra space between the status bar and the last row of apps (the far end of the list, which
+ * starts at the bottom). Lets that row scroll clear of the top frost.
  */
 val TopContentExtraPadding = 15.dp
 
