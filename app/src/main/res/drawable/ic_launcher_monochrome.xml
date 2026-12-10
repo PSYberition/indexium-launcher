@@ -5,17 +5,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:alpha="0.42">
-        <path
-            android:pathData="M36.42,67.64 L46.97,40.36 L57.52,67.64"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="4.08"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M58.50,58.36 a2.53,2.53 0 1,0 5.06,0 a2.53,2.53 0 1,0 -5.06,0"
-            android:fillColor="#FFFFFFFF" />
-    </group>
+    <path
+        android:pathData="M36.42,67.64 L46.97,40.36 L57.52,67.64"
+        android:strokeAlpha="0.42"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.08"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M58.50,58.36 a2.53,2.53 0 1,0 5.06,0 a2.53,2.53 0 1,0 -5.06,0"
+        android:fillAlpha="0.42"
+        android:fillColor="#FFFFFFFF" />
     <path
         android:pathData="M50.48,67.64 L61.03,40.36 L71.58,67.64"
         android:strokeColor="#FFFFFFFF"
