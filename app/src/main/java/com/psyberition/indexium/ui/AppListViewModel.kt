@@ -172,15 +172,21 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val apps = SearchAppLauncher.installedApps(getApplication())
             // First setup: enable only the default roles (an empty scan waits for the next one).
-            if (apps.isNotEmpty() && repository.enabledSearchApps.value == null) {
+            if (apps.isNotEmpty()) {
                 val context = getApplication<Application>()
-                repository.initEnabledSearchApps(
-                    SearchApps.defaultEnabled(
-                        apps.map { it.packageName },
-                        SearchAppLauncher.defaultBrowserPackage(context),
-                        SearchAppLauncher.defaultMusicPackage(context),
-                    ),
-                )
+                val packages = apps.map { it.packageName }
+                if (repository.enabledSearchApps.value == null) {
+                    repository.initEnabledSearchApps(
+                        SearchApps.defaultEnabled(
+                            packages,
+                            SearchAppLauncher.defaultBrowserPackage(context),
+                            SearchAppLauncher.defaultMusicPackage(context, packages),
+                        ),
+                    )
+                } else if (!repository.searchMusicMigrationDone) {
+                    // Upgrade from 0.7.2: re-run only the default-music detection and turn it on.
+                    repository.migrateSearchMusicDefault(SearchAppLauncher.defaultMusicPackage(context, packages))
+                }
             }
             _searchApps.value = apps
         }
@@ -284,7 +290,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
         if (iconKey.startsWith(SEARCH_APP_ICON_PREFIX)) {
             val pkg = iconKey.removePrefix(SEARCH_APP_ICON_PREFIX)
             // Shaped and coloured like the app's own grid icon, so Colored cards works in the bar.
-            return repository.loadShaped(iconKey, pkg.hashCode()) { repository.searchAppIconDrawable(pkg) }
+            return repository.loadSearchAppIcon(iconKey, pkg)
         }
         val dir = directory.value
         dir.app(iconKey)?.let { return repository.loadIcon(it) }

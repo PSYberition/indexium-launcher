@@ -131,6 +131,64 @@ object SearchApps {
         val first = apps.firstOrNull { it.packageName == default.packageName } ?: return apps
         return listOf(first) + apps.filter { it.packageName != first.packageName }
     }
+    /** A resolved default handler: its package and activity class (either may be null). */
+    data class Resolved(val packageName: String?, val className: String?)
+
+    /** Packages that stand for the system resolver / chooser rather than a real app. */
+    private val RESOLVER_PACKAGES = setOf("android", "com.android.intentresolver", "com.android.internal.app")
+
+    /**
+     * The package of a resolved default handler, or null when nothing resolved or the system
+     * resolver/chooser answered (no default is set).
+     */
+    fun realHandler(resolved: Resolved?): String? {
+        val pkg = resolved?.packageName ?: return null
+        if (pkg in RESOLVER_PACKAGES) return null
+        val cls = resolved.className.orEmpty()
+        if (cls.startsWith("com.android.internal.app.ResolverActivity") ||
+            cls.startsWith("com.android.internal.app.ChooserActivity")
+        ) return null
+        return pkg
+    }
+
+    /** Well-known music apps, in fallback order, used when no default music app resolves. */
+    val KNOWN_MUSIC_PACKAGES = listOf(
+        "com.spotify.music",
+        "com.google.android.apps.youtube.music",
+        "com.apple.android.music",
+        "com.aspiro.tidal",
+        "deezer.android.app",
+        "com.amazon.mp3",
+        "com.soundcloud.android",
+        "com.pandora.android",
+        "com.maxmpz.audioplayer",
+    )
+
+    /**
+     * The default music app among the search targets [available]: the resolved default when it is a
+     * real app that is a search target, otherwise the first of [KNOWN_MUSIC_PACKAGES] that is.
+     */
+    fun pickDefaultMusic(resolved: Resolved?, available: Collection<String>): String? {
+        realHandler(resolved)?.takeIf { it in available }?.let { return it }
+        return KNOWN_MUSIC_PACKAGES.firstOrNull { it in available }
+    }
+
+    /**
+     * Order in which a search app's launcher components are tried for an icon-pack lookup:
+     * [launcherClasses] (the app's launcher activities, as the drawer lists them) first, then
+     * [launchIntentClass] (from getLaunchIntentForPackage), deduplicated. The search activity is
+     * never used, since icon packs map the launcher component.
+     */
+    fun iconLookupClasses(launcherClasses: List<String>, launchIntentClass: String? = null): List<String> =
+        (launcherClasses + listOfNotNull(launchIntentClass)).filter { it.isNotBlank() }.distinct()
+
+    /**
+     * One-time 0.7.3 upgrade of the stored enabled search apps: turns the default music app
+     * [music] on, and changes nothing else. Null (first setup not done) stays null.
+     */
+    fun withDefaultMusicEnabled(enabled: Set<String>?, music: String?): Set<String>? =
+        if (enabled == null || music == null) enabled else enabled + music
+
 }
 
 /** What tapping the magnifier button does while the search pill has text. */
@@ -214,19 +272,22 @@ object SearchAppLauncher {
 
     /**
      * The user's default browser package: the app that handles ACTION_VIEW https as the default, or
-     * null when there is none (the system chooser, package "android", doesn't count).
+     * null when there is none (the system resolver/chooser doesn't count).
      */
     fun defaultBrowserPackage(context: Context): String? =
-        resolveDefault(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE))
+        SearchApps.realHandler(resolve(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)))
 
-    /** The user's default music app package (MAIN with the APP_MUSIC selector), or null. */
-    fun defaultMusicPackage(context: Context): String? =
-        resolveDefault(context, Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+    /**
+     * The user's default music app package among the search targets [available] (MAIN with the
+     * APP_MUSIC selector), falling back to a known music app (see [pickDefaultMusic]).
+     */
+    fun defaultMusicPackage(context: Context, available: Collection<String>): String? =
+        SearchApps.pickDefaultMusic(resolve(context, Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)), available)
 
-    private fun resolveDefault(context: Context, intent: Intent): String? =
+    private fun resolve(context: Context, intent: Intent): SearchApps.Resolved? =
         runCatching {
             context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-                ?.activityInfo?.packageName?.takeIf { it != "android" }
+                ?.activityInfo?.let { SearchApps.Resolved(it.packageName, it.name) }
         }.getOrNull()
 
     private fun appLabel(pm: PackageManager, pkg: String): String? =

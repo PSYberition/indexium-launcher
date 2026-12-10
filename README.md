@@ -43,6 +43,20 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Press Home and choose **Indexium Launcher**, or set it under Settings > Apps > Default apps > Home app.
 3. To go back to your old launcher, change the Home app there again, then uninstall Indexium.
 
+## 0.7.3: icon pack in the search apps bar, default music app, search bar corners
+
+- **Icon pack in the search apps bar**: search app icons go through the same pipeline as the grid
+  and the dock (icon pack, shape, Force shape, Large icons, Colored cards). The icon pack is looked
+  up by the app's launcher component, the same one the drawer uses.
+- **Default music app**: if the APP_MUSIC default resolves to the system resolver/chooser or to
+  nothing, the first installed known music app that is a search app is used instead (Spotify,
+  YouTube Music, Apple Music, Tidal, Deezer, Amazon Music, SoundCloud, Pandora, Poweramp). The
+  default browser check ignores resolver/chooser results too. Upgrading from 0.7.2 runs a one-time
+  migration that turns the default music app on and leaves the other choices alone.
+- **Search bar corners**: the search pill and its round button use the cards' corner radii (20dp
+  outer, 6dp inner between them) instead of fully rounded outer corners, in both normal and Compact
+  modes. The dock and the search apps bar already used the card corners.
+
 ## 0.7.2: named search apps only, choose which search apps are shown
 
 - **No unnamed search apps**: search targets whose label is blank or just their package or component

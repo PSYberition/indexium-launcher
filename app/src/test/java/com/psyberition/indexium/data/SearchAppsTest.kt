@@ -147,4 +147,49 @@ class SearchAppsTest {
         assertEquals(maps, SearchApps.defaultApp(noGoogle, "app:com.spotify.music"))
         assertNull(SearchApps.defaultApp(SearchApps.enabledOnly(listOf(google, maps), emptySet()), null))
     }
+
+    @Test fun resolverAndChooserResultsAreNotRealDefaults() {
+        assertNull(SearchApps.realHandler(null))
+        assertNull(SearchApps.realHandler(SearchApps.Resolved("android", "com.android.internal.app.ResolverActivity")))
+        assertNull(SearchApps.realHandler(SearchApps.Resolved("com.android.intentresolver", "com.android.intentresolver.ResolverActivity")))
+        assertNull(SearchApps.realHandler(SearchApps.Resolved("com.example.browser", "com.android.internal.app.ChooserActivity")))
+        assertEquals("org.mozilla.firefox", SearchApps.realHandler(SearchApps.Resolved("org.mozilla.firefox", "org.mozilla.gecko.BrowserApp")))
+    }
+
+    @Test fun musicFallsBackToAKnownMusicAppWhenTheResolverReturnsTheChooserOrNothing() {
+        val available = listOf(SearchApps.GOOGLE_APP_PACKAGE, SearchApps.YOUTUBE_PACKAGE, "com.spotify.music")
+        val chooser = SearchApps.Resolved("android", "com.android.internal.app.ResolverActivity")
+        assertEquals("com.spotify.music", SearchApps.pickDefaultMusic(chooser, available))
+        assertEquals("com.spotify.music", SearchApps.pickDefaultMusic(null, available))
+        // Known-music order: Spotify before YouTube Music.
+        assertEquals(
+            "com.spotify.music",
+            SearchApps.pickDefaultMusic(null, listOf("com.google.android.apps.youtube.music", "com.spotify.music")),
+        )
+        // A real resolved default that is a search target wins over the known list.
+        val tidal = SearchApps.Resolved("com.aspiro.tidal", "com.aspiro.tidal.MainActivity")
+        assertEquals("com.aspiro.tidal", SearchApps.pickDefaultMusic(tidal, available + "com.aspiro.tidal"))
+        // A resolved default that isn't a search target doesn't count.
+        assertEquals("com.spotify.music", SearchApps.pickDefaultMusic(tidal, available))
+        // Nothing musical among the search targets.
+        assertNull(SearchApps.pickDefaultMusic(chooser, listOf(SearchApps.GOOGLE_APP_PACKAGE)))
+    }
+
+    @Test fun migrationTurnsOnOnlyTheDefaultMusicApp() {
+        val stored = setOf(SearchApps.GOOGLE_APP_PACKAGE, SearchApps.YOUTUBE_PACKAGE, SearchApps.PLAY_STORE_PACKAGE)
+        assertEquals(stored + "com.spotify.music", SearchApps.withDefaultMusicEnabled(stored, "com.spotify.music"))
+        // Already on: unchanged. No music app: unchanged. First setup not done: stays null.
+        val withSpotify = stored + "com.spotify.music"
+        assertEquals(withSpotify, SearchApps.withDefaultMusicEnabled(withSpotify, "com.spotify.music"))
+        assertEquals(stored, SearchApps.withDefaultMusicEnabled(stored, null))
+        assertNull(SearchApps.withDefaultMusicEnabled(null, "com.spotify.music"))
+    }
+
+    @Test fun iconLookupUsesTheLauncherComponentNotTheSearchActivity() {
+        val launcher = "com.spotify.music.MainActivity"
+        assertEquals(listOf(launcher), SearchApps.iconLookupClasses(listOf(launcher)))
+        assertEquals(listOf(launcher), SearchApps.iconLookupClasses(listOf(launcher), launcher))
+        assertEquals(listOf("a.Launcher", "b.Launch"), SearchApps.iconLookupClasses(listOf("a.Launcher"), "b.Launch"))
+        assertTrue(SearchApps.iconLookupClasses(emptyList()).isEmpty())
+    }
 }

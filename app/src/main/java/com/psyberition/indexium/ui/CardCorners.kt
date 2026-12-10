@@ -81,12 +81,13 @@ enum class SearchBarPart { Pill, Button }
 
 /**
  * The corners of the search pill and its round button, treated as one block like neighbouring grid
- * cards: the outer corners are large (fully rounded, half the height) and the two corners facing
- * each other are small ([CardInnerCornerRadius]).
+ * cards: the outer corners use the cards' outer radius ([CardCornerRadius], 20dp) and the two
+ * corners facing each other are small ([CardInnerCornerRadius]), in both the normal and the
+ * Compact search bar modes.
  */
 fun searchBarCorners(part: SearchBarPart) =
     cardCorners(above = false, below = false, left = part == SearchBarPart.Button, right = part == SearchBarPart.Pill)
 
 /** The shape of the search pill or its round button, with [searchBarCorners] applied. */
 fun searchBarShape(part: SearchBarPart): Shape =
-    searchBarCorners(part).toCornerShape(CornerSize(percent = 50), CornerSize(CardInnerCornerRadius))
+    searchBarCorners(part).toShape()

@@ -138,6 +138,24 @@ class AppRepository(
         saveEnabledSearchApps(defaults)
     }
 
+    /** True once the one-time 0.7.3 default-music migration has run. */
+    val searchMusicMigrationDone: Boolean get() = prefs.getBoolean(PREF_SEARCH_MUSIC_MIGRATION_073, false)
+
+    /**
+     * One-time 0.7.3 migration: turns the default music app [music] on in the stored enabled search
+     * apps (nothing else changes), then marks the migration done. If first setup hasn't stored the
+     * enabled set yet, nothing is written and the migration waits for a later scan.
+     */
+    fun migrateSearchMusicDefault(music: String?) {
+        if (searchMusicMigrationDone) return
+        val current = _enabledSearchApps.value ?: return
+        // No music app found yet: leave it pending so a later scan can still turn one on.
+        if (music == null) return
+        val updated = SearchApps.withDefaultMusicEnabled(current, music) ?: return
+        if (updated != current) saveEnabledSearchApps(updated)
+        prefs.edit().putBoolean(PREF_SEARCH_MUSIC_MIGRATION_073, true).apply()
+    }
+
     fun setSearchAppEnabled(packageName: String, enabled: Boolean) {
         val current = _enabledSearchApps.value ?: emptySet()
         saveEnabledSearchApps(if (enabled) current + packageName else current - packageName)
@@ -368,10 +386,49 @@ class AppRepository(
         }
     }
 
-    /** A search app's own icon: its launcher icon, or the package icon if it has no launcher activity. */
-    fun searchAppIconDrawable(packageName: String): Drawable? =
-        packageIconDrawable(packageName, android.os.Process.myUserHandle())
+    /**
+     * The icon for a search app (search apps bar and the Search apps dialogs), through the same
+     * pipeline as the grid and the dock: the icon pack's entry for the app's launcher component, the
+     * shape, Force shape, Large icons and Colored cards. Cached under [key].
+     */
+    suspend fun loadSearchAppIcon(key: String, packageName: String): RenderedIcon? {
+        iconCache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            iconCache.get(key) ?: run {
+                val cfg = config
+                val drawable = launcherIconDrawable(cfg.pack, packageName)
+                val icon = drawable?.let {
+                    runCatching { shaper.render(it, cfg.sizePx, cfg.style, packageName.hashCode()) }.getOrNull()
+                }
+                if (icon != null && cfg === config) iconCache.put(key, icon)
+                icon
+            }
+        }
+    }
+
+    /**
+     * The icon of [packageName]'s launcher activity (the one the app drawer shows), looked up in
+     * [pack] by that component so the pack's appfilter entry matches; the system launcher icon
+     * otherwise, and the package icon if the app has no launcher activity.
+     */
+    private fun launcherIconDrawable(pack: IconPack?, packageName: String): Drawable? {
+        val me = android.os.Process.myUserHandle()
+        val users = listOf(me) + runCatching { launcherApps.profiles.filter { it != me } }.getOrDefault(emptyList())
+        val activities = users.flatMap { user ->
+            runCatching { launcherApps.getActivityList(packageName, user) }.getOrDefault(emptyList())
+        }
+        if (pack != null) {
+            val launchIntentClass = runCatching {
+                appContext.packageManager.getLaunchIntentForPackage(packageName)?.component?.className
+            }.getOrNull()
+            val classes = SearchApps.iconLookupClasses(activities.map { it.componentName.className }, launchIntentClass)
+            for (cls in classes) {
+                pack.drawableFor(packageName, cls)?.let { return it }
+            }
+        }
+        return activities.firstOrNull()?.let { info -> runCatching { info.getBadgedIcon(densityDpi) }.getOrNull() }
             ?: runCatching { appContext.packageManager.getApplicationIcon(packageName) }.getOrNull()
+    }
 
     /** The plain launcher icon of the first activity of [packageName], e.g. as a corner badge. */
     fun packageIconDrawable(packageName: String, user: UserHandle): Drawable? = runCatching {
@@ -432,6 +489,7 @@ class AppRepository(
         const val PREF_SURFACE_STYLE = "surface_style"
         const val PREF_DEFAULT_SEARCH = "default_search"
         const val PREF_ENABLED_SEARCH_APPS = "search_apps_enabled"
+        const val PREF_SEARCH_MUSIC_MIGRATION_073 = "search_music_migration_073"
         const val ICON_SIZE_DP = 48
         const val ICON_SIZE_LARGE_DP = 60
     }
