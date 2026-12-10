@@ -1,7 +1,7 @@
 package com.psyberition.indexium.ui
 
 import android.app.Application
-import android.graphics.Bitmap
+import com.psyberition.indexium.data.RenderedIcon
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.psyberition.indexium.data.AppEntry
@@ -39,9 +39,9 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     fun launch(entry: AppEntry) = repository.launch(entry)
 
-    fun cachedIcon(entry: AppEntry): Bitmap? = repository.cachedIcon(entry)
+    fun cachedIcon(entry: AppEntry): RenderedIcon? = repository.cachedIcon(entry)
 
-    suspend fun loadIcon(entry: AppEntry): Bitmap? = repository.loadIcon(entry)
+    suspend fun loadIcon(entry: AppEntry): RenderedIcon? = repository.loadIcon(entry)
 
     override fun onCleared() {
         repository.stop()

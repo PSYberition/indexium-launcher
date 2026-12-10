@@ -2,7 +2,6 @@ package com.psyberition.indexium.data
 
 import android.content.Context
 import android.content.pm.LauncherApps
-import android.graphics.Bitmap
 import android.os.UserHandle
 import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +61,7 @@ class AppRepository(
     @Volatile private var config = RenderConfig(null, _iconStyle.value, sizePxFor(_iconStyle.value))
     private var packJob: Job? = null
 
-    private val iconCache = LruCache<String, Bitmap>(ICON_CACHE_SIZE)
+    private val iconCache = LruCache<String, RenderedIcon>(ICON_CACHE_SIZE)
     private val reloadMutex = Mutex()
     private var reloadJob: Job? = null
     private var started = false
@@ -167,7 +166,7 @@ class AppRepository(
             .sortedAlphabetically()
 
     /** Returns the app icon (shaped per the icon style), loading it off the main thread and caching it. */
-    suspend fun loadIcon(entry: AppEntry): Bitmap? {
+    suspend fun loadIcon(entry: AppEntry): RenderedIcon? {
         iconCache.get(entry.key)?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache.get(entry.key) ?: run {
@@ -192,7 +191,7 @@ class AppRepository(
     }
 
     /** Cached icon if already loaded, for showing it immediately without a flash. */
-    fun cachedIcon(entry: AppEntry): Bitmap? = iconCache.get(entry.key)
+    fun cachedIcon(entry: AppEntry): RenderedIcon? = iconCache.get(entry.key)
 
     fun launch(entry: AppEntry) {
         runCatching {

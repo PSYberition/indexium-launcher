@@ -14,12 +14,16 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.graphics.ColorUtils
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -34,6 +38,8 @@ enum class IconShape(val label: String) {
     RoundedSquare("Rounded square"),
     Teardrop("Teardrop"),
     RandomTeardrop("Random teardrop"),
+    /** Not an icon mask: the whole app card takes the icon's background colour. */
+    FullCard("Full card"),
 }
 
 /** User-facing icon options. [large] enlarges icons, [force] also shapes non-adaptive icons. */
@@ -48,7 +54,7 @@ fun iconShapePath(shape: IconShape, size: Float, seed: Int = 0): Path {
     val path = Path()
     val rect = RectF(0f, 0f, size, size)
     when (shape) {
-        IconShape.System, IconShape.Square -> path.addRect(rect, Path.Direction.CW)
+        IconShape.System, IconShape.Square, IconShape.FullCard -> path.addRect(rect, Path.Direction.CW)
         IconShape.Circle -> path.addOval(rect, Path.Direction.CW)
         IconShape.RoundedSquare -> {
             val r = size * 0.24f
@@ -84,40 +90,112 @@ private fun Path.teardrop(size: Float, corner: Int) {
     addRoundRect(RectF(0f, 0f, size, size), radii, Path.Direction.CW)
 }
 
+/** An app icon ready to draw, plus the colours of its card when "Full card" is on. */
+class RenderedIcon(
+    val bitmap: Bitmap,
+    /** The app card's fill colour (opaque), or null for the usual transparent card. */
+    val cardColor: Int? = null,
+    /** Use a dark label on [cardColor] (false = light label). */
+    val darkLabel: Boolean = false,
+) {
+    /** Wrapped once when rendered (off the main thread), not on every recomposition. */
+    val image: ImageBitmap = bitmap.asImageBitmap()
+}
+
 /**
- * Turns an app's icon drawable into the bitmap shown in the list, applying [IconStyle]:
+ * Turns an app's icon drawable into the [RenderedIcon] shown in the list, applying [IconStyle]:
  *  - adaptive icons get the chosen shape;
  *  - other icons (including most icon-pack icons) are only shaped when [IconStyle.force] is on, in
- *    which case they are placed on a background colour taken from the icon.
+ *    which case they are placed on a background colour taken from the icon;
+ *  - "Full card" draws only the foreground / glyph, and reports the icon's background colour as
+ *    the card colour (the adaptive background layer, or the sampled colour for other icons).
  * Results are cached by the caller, so nothing here runs while scrolling.
  */
 class IconShaper(private val resources: Resources) {
 
-    fun render(icon: Drawable, sizePx: Int, style: IconStyle, seed: Int): Bitmap {
+    fun render(icon: Drawable, sizePx: Int, style: IconStyle, seed: Int): RenderedIcon {
         val adaptive = icon as? AdaptiveIconDrawable
+        if (style.shape == IconShape.FullCard) return renderFullCard(icon, adaptive, sizePx)
+
         val shaped = style.shape != IconShape.System
-        if (adaptive != null && !shaped) return icon.toBitmap(sizePx, sizePx)
-        if (adaptive == null && !style.force) return icon.toBitmap(sizePx, sizePx)
+        if (adaptive != null && !shaped) return RenderedIcon(icon.toBitmap(sizePx, sizePx))
+        if (adaptive == null && !style.force) return RenderedIcon(icon.toBitmap(sizePx, sizePx))
 
         val layers = adaptive ?: wrapLegacy(icon, sizePx)
         // System shape: the platform applies the device's own mask.
-        if (!shaped) return layers.toBitmap(sizePx, sizePx)
+        if (!shaped) return RenderedIcon(layers.toBitmap(sizePx, sizePx))
 
-        // Draw both layers over the 108dp-style canvas (the visible area is the centre 72/108)...
-        val flat = createBitmap(sizePx, sizePx)
-        val canvas = Canvas(flat)
-        val pad = (sizePx * 0.25f).roundToInt()
-        layers.background?.apply { setBounds(-pad, -pad, sizePx + pad, sizePx + pad); draw(canvas) }
-        layers.foreground?.apply { setBounds(-pad, -pad, sizePx + pad, sizePx + pad); draw(canvas) }
-
-        // ...then cut it out with an anti-aliased shape.
+        val flat = flatten(layers, sizePx, background = true)
+        // Cut it out with an anti-aliased shape.
         val out = createBitmap(sizePx, sizePx)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
         Canvas(out).drawPath(iconShapePath(style.shape, sizePx.toFloat(), seed), paint)
         flat.recycle()
-        return out
+        return RenderedIcon(out)
+    }
+
+    private fun renderFullCard(icon: Drawable, adaptive: AdaptiveIconDrawable?, sizePx: Int): RenderedIcon {
+        val layers = adaptive ?: wrapLegacy(icon, sizePx)
+        val glyph = flatten(layers, sizePx, background = false)
+        val background = backgroundColor(layers)
+        return RenderedIcon(
+            bitmap = glyph,
+            cardColor = background,
+            darkLabel = contrastRatio(DARK_LABEL, background) >= contrastRatio(Color.WHITE, background),
+        )
+    }
+
+    /**
+     * Draws the adaptive layers over the 108dp-style canvas (the visible area is the centre
+     * 72/108) into a [sizePx] bitmap.
+     */
+    private fun flatten(layers: AdaptiveIconDrawable, sizePx: Int, background: Boolean): Bitmap {
+        val flat = createBitmap(sizePx, sizePx)
+        val canvas = Canvas(flat)
+        val pad = (sizePx * LAYER_OVERSCAN).roundToInt()
+        if (background) layers.background?.apply { setBounds(-pad, -pad, sizePx + pad, sizePx + pad); draw(canvas) }
+        layers.foreground?.apply { setBounds(-pad, -pad, sizePx + pad, sizePx + pad); draw(canvas) }
+        return flat
+    }
+
+    /** The background layer's colour: exact for a colour, otherwise its average; falls back to the glyph. */
+    private fun backgroundColor(layers: AdaptiveIconDrawable): Int {
+        val bg = layers.background
+        if (bg is ColorDrawable && Color.alpha(bg.color) >= 250) return bg.color or 0xFF000000.toInt()
+        if (bg != null) {
+            averageColor(bg.toBitmap(PROBE, PROBE))?.let { return it }
+        }
+        return averageColor(flatten(layers, PROBE, background = false)) ?: Color.DKGRAY
+    }
+
+    /** Average colour of the opaque-ish pixels, or null if there are none. */
+    private fun averageColor(bitmap: Bitmap): Int? {
+        val probe = if (bitmap.width == PROBE && bitmap.height == PROBE) bitmap
+        else Bitmap.createScaledBitmap(bitmap, PROBE, PROBE, true)
+        var count = 0L
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        for (y in 0 until PROBE) for (x in 0 until PROBE) {
+            val p = probe.getPixel(x, y)
+            if (Color.alpha(p) >= 128) {
+                count++
+                r += Color.red(p)
+                g += Color.green(p)
+                b += Color.blue(p)
+            }
+        }
+        if (probe !== bitmap) probe.recycle()
+        if (count == 0L) return null
+        return Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
+    }
+
+    private fun contrastRatio(a: Int, b: Int): Double {
+        val la = ColorUtils.calculateLuminance(a)
+        val lb = ColorUtils.calculateLuminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
 
     /** Wraps a non-adaptive icon as adaptive layers: a background colour plus the icon, inset. */
@@ -125,29 +203,14 @@ class IconShaper(private val resources: Resources) {
         val bitmap = icon.toBitmap(sizePx, sizePx)
         val probe = Bitmap.createScaledBitmap(bitmap, PROBE, PROBE, true)
         var opaque = 0
-        var a = 0L
-        var r = 0L
-        var g = 0L
-        var b = 0L
         for (y in 0 until PROBE) for (x in 0 until PROBE) {
-            val p = probe.getPixel(x, y)
-            val alpha = Color.alpha(p)
-            if (alpha >= 250) opaque++
-            if (alpha >= 128) {
-                a++
-                r += Color.red(p)
-                g += Color.green(p)
-                b += Color.blue(p)
-            }
+            if (Color.alpha(probe.getPixel(x, y)) >= 250) opaque++
         }
+        val sampled = averageColor(probe)
         probe.recycle()
-        val count = max(a, 1L).toInt()
-        var background = Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
-        if (a == 0L) background = Color.DKGRAY
+        var background = sampled ?: Color.DKGRAY
         // A near-white average (e.g. a white glyph) would vanish, so put it on a dark background.
-        val luminance = (0.299 * Color.red(background) + 0.587 * Color.green(background) +
-            0.114 * Color.blue(background)) / 255.0
-        if (luminance > 0.82) background = Color.rgb(48, 48, 52)
+        if (sampled != null && ColorUtils.calculateLuminance(background) > 0.82) background = Color.rgb(48, 48, 52)
 
         // Full-bleed icons fill the visible area; icons with transparency sit smaller inside it.
         val fullBleed = opaque >= PROBE * PROBE * 0.9
@@ -158,7 +221,11 @@ class IconShaper(private val resources: Resources) {
         )
     }
 
-    private companion object {
-        const val PROBE = 24
+    companion object {
+        private const val PROBE = 24
+        private const val LAYER_OVERSCAN = 0.25f
+
+        /** Near-black label colour on light "Full card" backgrounds. */
+        val DARK_LABEL: Int = Color.rgb(17, 17, 17)
     }
 }

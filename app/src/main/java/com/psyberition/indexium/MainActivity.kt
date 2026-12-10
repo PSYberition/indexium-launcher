@@ -37,10 +37,13 @@ import com.psyberition.indexium.ui.BottomBar
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
+import com.psyberition.indexium.ui.IconPackDialog
+import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
 import com.psyberition.indexium.ui.ListPageFrame
 import com.psyberition.indexium.ui.SettingId
 import com.psyberition.indexium.ui.SettingKind
+import com.psyberition.indexium.ui.SettingsDialog
 import com.psyberition.indexium.ui.SettingsHandlers
 import com.psyberition.indexium.ui.SettingsList
 import com.psyberition.indexium.ui.buildSettingEntries
@@ -303,17 +306,38 @@ private fun SettingsScreen(
     val iconPackLabel = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } ?: "System icons" }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val gridState = rememberLazyGridState()
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
-    val all = remember(isDefaultLauncher, iconPackLabel, style, expanded, app) {
-        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, expanded, app)
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app) {
+        buildSettingEntries(isDefaultLauncher, iconPackLabel, style, app)
     }
     val visible = remember(all, query) { filterSettings(all, query) }
 
     BackHandler(onBack = onBack)
     LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    when (dialog) {
+        SettingsDialog.IconPack -> IconPackDialog(
+            packs = packs,
+            selected = iconPack,
+            onSelect = {
+                viewModel.setIconPack(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.IconShape -> IconShapeDialog(
+            selected = style.shape,
+            onSelect = {
+                viewModel.setIconShape(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        null -> Unit
+    }
 
     val handlers = SettingsHandlers(
         onClick = { id ->
@@ -323,19 +347,12 @@ private fun SettingsScreen(
                     Toast.makeText(context, "Reloading apps and icons", Toast.LENGTH_SHORT).show()
                 }
                 SettingId.DefaultLauncher -> onSetDefault()
-                SettingId.IconPack, SettingId.IconShape -> expanded = if (expanded == id) null else id
+                SettingId.IconPack -> dialog = SettingsDialog.IconPack
+                SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.About -> onOpenCredits()
             }
-        },
-        onSelectPack = {
-            viewModel.setIconPack(it)
-            expanded = null
-        },
-        onSelectShape = {
-            viewModel.setIconShape(it)
-            expanded = null
         },
     )
 
@@ -354,9 +371,6 @@ private fun SettingsScreen(
     ) { frost, padding ->
         SettingsList(
             entries = visible,
-            packs = packs,
-            selectedPack = iconPack,
-            selectedShape = style.shape,
             handlers = handlers,
             state = gridState,
             modifier = frost,
