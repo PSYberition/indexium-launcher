@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.3
+
+- Icon packs load much faster. Indexium now only looks up icons for the apps you have installed, and
+  remembers the pack between launches, so switching packs and starting the launcher no longer wait on
+  thousands of icons. Your current icons stay on screen until the new set is ready, and the icon pack
+  list opens right away.
+- The History page now shows as many entries as fit on your screen and no longer scrolls. **Max history**
+  in Settings lets you pick a higher number (10 to 100); History scrolls only when that number is more
+  than fits. It adapts to your font size, one or two columns, and the favorites bar.
+- Smoother motion: an app whose menu is open shrinks slightly with an accent border from your Material You
+  colors, tapping an app gives a quick press and bounce as it opens, search results glide to their new
+  places, and the app drawer's cards animate in when it opens. Everything respects the system animation
+  settings and stays still when animations are removed.
+
 ## 0.9.2
 
 - Settings info buttons now sit on the side opposite the row's switch or icon, so mirrored

@@ -15,7 +15,25 @@ import kotlinx.coroutines.launch
  */
 object History {
     /** The history keeps this many entries; older ones fall off the end. */
-    const val MAX_ENTRIES = 50
+    const val MAX_ENTRIES = 100
+
+    /** The fixed choices of the "Max history" setting, besides fitting the screen. */
+    val LIMIT_CHOICES = listOf(10, 20, 30, 50, 100)
+
+    /**
+     * How many cards of [cardDp] (with [spacingDp] between them) fit in [availableDp] of height, in [columns]
+     * columns. At least one row, so the page is never empty on a tiny window.
+     */
+    fun fitCount(availableDp: Float, cardDp: Float, spacingDp: Float, columns: Int): Int {
+        val rows = ((availableDp + spacingDp) / (cardDp + spacingDp)).toInt().coerceAtLeast(1)
+        return rows * columns.coerceAtLeast(1)
+    }
+
+    /** How many entries the page shows: the chosen maximum, or what [fit]s when none was chosen (null). */
+    fun limit(chosenMax: Int?, fit: Int): Int = (chosenMax ?: fit).coerceAtLeast(1)
+
+    /** The page scrolls only when it is allowed to show more entries than [fit]. */
+    fun scrolls(limit: Int, fit: Int): Boolean = limit > fit
 
     /**
      * What a launch of [key] is recorded as: linked shortcuts, secondary contacts and custom links

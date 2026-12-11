@@ -60,12 +60,14 @@ import com.psyberition.indexium.ui.AppInfo
 import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
 import com.psyberition.indexium.ui.BottomBar
+import com.psyberition.indexium.ui.HistoryMaxDialog
 import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
 import com.psyberition.indexium.update.AppUpdater
 import com.psyberition.indexium.update.Updaters
+import com.psyberition.indexium.ui.ProvideMotion
 import com.psyberition.indexium.ui.ResetHistoryDialog
 import com.psyberition.indexium.ui.FactoryResetDialog
 import com.psyberition.indexium.data.AppLifecycle
@@ -255,6 +257,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IndexiumTheme {
+              ProvideMotion {
                 val surfaceStyle by viewModel.surfaceStyle.collectAsState()
                 val leftHanded by viewModel.leftHanded.collectAsState()
                 CompositionLocalProvider(
@@ -357,6 +360,7 @@ class MainActivity : ComponentActivity() {
                 updater.Prompt()
                 }
                 }
+              }
             }
         }
     }
@@ -410,16 +414,17 @@ private fun SettingsScreen(
             dialog = SettingsDialog.WallpaperTarget
         }
     }
-    val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
+    val packs = rememberIconPacks(resumeTick, viewModel::cachedIconPacks) { viewModel.installedIconPacks() }
 
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
+    val historyMax by viewModel.historyMax.collectAsState()
     val forcePortrait by viewModel.forcePortrait.collectAsState()
     val singleColumn by viewModel.singleColumn.collectAsState()
     val leftHanded by viewModel.leftHanded.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows) {
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows,
+            forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -438,6 +443,14 @@ private fun SettingsScreen(
             selected = iconPack,
             onSelect = {
                 viewModel.setIconPack(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.HistoryMax -> HistoryMaxDialog(
+            selected = historyMax,
+            onSelect = {
+                viewModel.setHistoryMax(it)
                 dialog = null
             },
             onDismiss = { dialog = null },
@@ -520,6 +533,7 @@ private fun SettingsScreen(
                 SettingId.DefaultLauncher -> onSetDefault()
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
+                SettingId.HistoryMax -> dialog = SettingsDialog.HistoryMax
                 SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
                 SettingId.DefaultSearch -> dialog = SettingsDialog.DefaultSearch
                 SettingId.SearchApps -> dialog = SettingsDialog.SearchApps

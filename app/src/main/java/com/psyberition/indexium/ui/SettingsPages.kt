@@ -203,9 +203,14 @@ fun CreditsPage(app: AppInfo, onBack: () -> Unit) {
     }
 }
 
-/** Loads the installed icon packs off the main thread once. */
+/** Loads the installed icon packs off the main thread. */
 @Composable
-fun rememberIconPacks(refreshKey: Any?, load: suspend () -> List<IconPackInfo>): List<IconPackInfo>? {
-    val packs by produceState<List<IconPackInfo>?>(initialValue = null, refreshKey) { value = load() }
+fun rememberIconPacks(
+    refreshKey: Any?,
+    cached: () -> List<IconPackInfo>?,
+    load: suspend () -> List<IconPackInfo>,
+): List<IconPackInfo>? {
+    // The last list shows at once; a fresh one replaces it when the lookup finishes.
+    val packs by produceState(initialValue = cached(), refreshKey) { value = load() }
     return packs
 }

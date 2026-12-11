@@ -78,6 +78,7 @@ object SettingId {
     const val CompactSearchBar = "compact_search_bar"
     const val ColoredCards = "colored_cards"
     const val ExcludeFavorites = "exclude_favorites"
+    const val HistoryMax = "history_max"
     const val SurfaceStyle = "surface_style"
     const val DefaultSearch = "default_search"
     const val SearchApps = "search_apps"
@@ -113,6 +114,7 @@ fun buildSettingEntries(
     singleColumn: Boolean = false,
     leftHanded: Boolean = false,
     excludeFavorites: Boolean = true,
+    historyMax: Int? = null,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
     defaultSearchLabel: String = "Google",
     searchAppsSummary: String = "",
@@ -173,6 +175,12 @@ fun buildSettingEntries(
         description = "Hide dock items here",
         keywords = "history favorites dock show include hide exclude",
         checked = excludeFavorites,
+    ),
+    SettingEntry(
+        SettingId.HistoryMax, "Max history", SettingKind.Choice,
+        subtitle = historyMax?.toString() ?: "Fit to screen",
+        description = "Scrolls only when more than fits",
+        keywords = "history maximum max entries recent limit count scroll length",
     ),
     SettingEntry("header_history", "History", SettingKind.Header),
     SettingEntry(

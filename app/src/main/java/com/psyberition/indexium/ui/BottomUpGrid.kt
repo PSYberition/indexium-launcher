@@ -10,6 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,15 +56,28 @@ fun <T : Any> BottomUpGrid(
     state: LazyListState = rememberLazyListState(),
     fullSpan: (T) -> Boolean = { false },
     singleColumn: Boolean = false,
+    userScrollEnabled: Boolean = true,
+    animateRows: Boolean = false,
+    arriveOnOpen: Boolean = false,
     itemContent: @Composable (item: T, iconOnRight: Boolean, corners: CardCorners) -> Unit,
 ) {
     val rows = remember(items, fullSpan, singleColumn) { gridRows(items, fullSpan, singleColumn) }
     // Full-width cards (single column, lone cards) follow the handedness; paired cards keep the
     // outer-icon rule.
     val fullWidthIconOnRight = LocalHandedness.current.fullWidthIconOnRight
+    val motionOn = animationsEnabled
+    // Rows composed right after the page opens arrive with a short stagger; ones scrolled into view later don't.
+    var opening by remember { mutableStateOf(arriveOnOpen) }
+    LaunchedEffect(arriveOnOpen) {
+        if (arriveOnOpen) {
+            delay(Motion.ENTER_WINDOW_MILLIS)
+            opening = false
+        }
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
+        userScrollEnabled = userScrollEnabled,
         reverseLayout = true,
         contentPadding = PaddingValues(
             start = CardHorizontalMargin,
@@ -78,11 +96,17 @@ fun <T : Any> BottomUpGrid(
         ) { index ->
             // Corners follow the neighbours, so they change as soon as the rows do (search, history).
             val corners = gridCorners(rows, index)
+            // Position changes (search, history) glide with minimal movement instead of jumping.
+            val rowModifier = (
+                if (animateRows && motionOn) {
+                    Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = Motion.Place)
+                } else Modifier
+                ).arrive(index, play = remember { opening })
             when (val row = rows[index]) {
-                is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, CardCorners.All) }
-                is GridRow.Single<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, fullWidthIconOnRight, corners.right) }
+                is GridRow.Full<T> -> Box(rowModifier.fillMaxWidth()) { itemContent(row.item, false, CardCorners.All) }
+                is GridRow.Single<T> -> Box(rowModifier.fillMaxWidth()) { itemContent(row.item, fullWidthIconOnRight, corners.right) }
                 is GridRow.Pair<T> -> Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = rowModifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CardSpacing),
                 ) {
                     Box(Modifier.weight(1f)) {

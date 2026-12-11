@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import com.psyberition.indexium.R
+import com.psyberition.indexium.data.History
 import com.psyberition.indexium.data.IconPackInfo
 import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.data.SurfaceStyle
@@ -46,7 +47,7 @@ import com.psyberition.indexium.data.WallpaperTarget
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget }
+enum class SettingsDialog { IconPack, HistoryMax, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
@@ -68,13 +69,33 @@ fun IconPackDialog(
             packs.isEmpty() -> DialogNote("No icon packs installed. Install one and it will show up here.")
             else -> for (pack in packs) {
                 DialogOptionRow(pack.label, pack.packageName == selected, { onSelect(pack.packageName) }) {
-                    val icon = remember(pack.packageName) { pack.icon?.toBitmap(96, 96)?.asImageBitmap() }
+                    val icon = remember(pack.packageName) { pack.icon?.asImageBitmap() }
                     if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(DialogOptionIconSize))
                     else Spacer(Modifier.size(DialogOptionIconSize))
                 }
             }
         }
         DialogNote("Try Pix Material Expressive")
+    }
+}
+
+/** Picks how many entries History shows: what fits the screen (scrolls never), or a fixed maximum. */
+@Composable
+fun HistoryMaxDialog(
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogFrame(title = "Max history", onDismiss = onDismiss) {
+        DialogOptionRow("Fit to screen", selected == null, { onSelect(null) }) {
+            Spacer(Modifier.size(DialogOptionIconSize))
+        }
+        for (count in History.LIMIT_CHOICES) {
+            DialogOptionRow("$count entries", selected == count, { onSelect(count) }) {
+                Spacer(Modifier.size(DialogOptionIconSize))
+            }
+        }
+        DialogNote("History scrolls only when the maximum is more than fits on the screen.")
     }
 }
 

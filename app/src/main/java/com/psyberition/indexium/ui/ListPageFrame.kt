@@ -21,6 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/** Height the optional dock takes above the search pill, including its gap. */
+internal fun dockSpace(hasDock: Boolean, dockHeight: Dp): Dp =
+    if (hasDock && dockHeight > 0.dp) dockHeight + DockGap else 0.dp
+
+/** From the screen bottom to the top of the search pill (and the dock above it): the grid's bottom padding. */
+internal fun searchAreaHeight(bottomInset: Dp, searchBarHeight: Dp, dockSpace: Dp): Dp =
+    bottomInset + SearchBarBottomMargin + searchBarHeight + dockSpace + CardSpacing * 2
+
 /**
  * Shared frame of the apps and settings pages: a bottom-anchored grid under the top and bottom
  * edge frost, and the search bar row above the keyboard / navigation bar.
@@ -46,8 +54,8 @@ fun ListPageFrame(
         .asPaddingValues().calculateBottomPadding()
 
     // From the screen bottom to the top of the search pill.
-    val dockSpace = if (dock != null && dockHeight > 0.dp) dockHeight + DockGap else 0.dp
-    val searchAreaBottom = bottomInset + SearchBarBottomMargin + searchBarHeight + dockSpace + CardSpacing * 2
+    val dockSpace = dockSpace(dock != null, dockHeight)
+    val searchAreaBottom = searchAreaHeight(bottomInset, searchBarHeight, dockSpace)
 
     CompositionLocalProvider(LocalSearchBarHeight provides searchBarHeight) {
     Box(Modifier.fillMaxSize()) {

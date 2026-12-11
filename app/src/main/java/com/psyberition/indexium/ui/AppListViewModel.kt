@@ -136,6 +136,9 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val leftHanded: StateFlow<Boolean> = repository.leftHanded
     fun setLeftHanded(on: Boolean) = repository.setLeftHanded(on)
 
+    val historyMax: StateFlow<Int?> = repository.historyMax
+    fun setHistoryMax(max: Int?) = repository.setHistoryMax(max)
+
     val excludeFavorites: StateFlow<Boolean> = repository.excludeFavorites
     fun setExcludeFavorites(on: Boolean) = repository.setExcludeFavorites(on)
 
@@ -175,6 +178,8 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun setIconPack(packageName: String?) = repository.setIconPack(packageName)
 
     suspend fun installedIconPacks() = repository.installedIconPacks()
+
+    fun cachedIconPacks() = repository.cachedIconPacks()
 
     fun hasContactsPermission() = search.hasContactsPermission()
     fun setContactsEnabled(enabled: Boolean) = search.setContactsEnabled(enabled)

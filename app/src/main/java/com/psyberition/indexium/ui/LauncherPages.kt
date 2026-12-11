@@ -2,6 +2,11 @@ package com.psyberition.indexium.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.R
+import com.psyberition.indexium.data.History
 import com.psyberition.indexium.data.SearchApp
 import com.psyberition.indexium.data.SearchButtonTap
 import com.psyberition.indexium.data.searchButtonTap
@@ -62,7 +69,7 @@ fun HistoryScreen(
 
     val searching = query.isNotBlank()
     val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
-    val items = if (searching) searchResults else history.items
+    val historyMax by viewModel.historyMax.collectAsState()
     val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
 
     // The favorites dock: capped to what fits, hidden when empty.
@@ -95,66 +102,91 @@ fun HistoryScreen(
         onQueryChange("")
     }
 
-    ListPageFrame(
-        searchBarHeight = searchBarHeight,
-        dockHeight = dockHeight,
-        dock = {
-            if (searching) {
-                SearchAppsBar(
-                    apps = searchApps,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // What fits on the screen at this icon size, font size and column count, below the top inset and
+        // above the search pill (and the dock when it is shown). The keyboard is left out on purpose, so
+        // opening it never shortens the history.
+        val config = LocalConfiguration.current
+        val windowHeight = rememberStableHeight(maxHeight, config.screenWidthDp, config.screenHeightDp, config.fontScale)
+        val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val cardHeightDp = cardHeight(iconSize)
+        val fit = History.fitCount(
+            availableDp = (windowHeight - safeTop - TopContentExtraPadding -
+                searchAreaHeight(navBottom, searchBarHeight, dockSpace(true, dockHeight))).value,
+            cardDp = cardHeightDp.value,
+            spacingDp = CardSpacing.value,
+            columns = if (singleColumn) 1 else 2,
+        )
+        val limit = History.limit(historyMax, fit)
+        val historyItems = remember(history.items, limit) { history.items.take(limit) }
+        val items = if (searching) searchResults else historyItems
+        // The history scrolls only when it may hold more than fits; search results always scroll.
+        val scrollEnabled = searching || History.scrolls(limit, fit)
+
+        ListPageFrame(
+            searchBarHeight = searchBarHeight,
+            dockHeight = dockHeight,
+            dock = {
+                if (searching) {
+                    SearchAppsBar(
+                        apps = searchApps,
+                        coloredCards = coloredCards,
+                        iconSize = iconSize,
+                        capacity = capacity,
+                        actions = dockActions,
+                        iconEpoch = iconEpoch,
+                        onPick = ::runInSearchApp,
+                        onLongPress = { overlay = Overlay.SearchAppMenu(it.packageName) },
+                    )
+                } else FavoritesDock(
+                    items = dockItems,
                     coloredCards = coloredCards,
                     iconSize = iconSize,
-                    capacity = capacity,
                     actions = dockActions,
                     iconEpoch = iconEpoch,
-                    onPick = ::runInSearchApp,
-                    onLongPress = { overlay = Overlay.SearchAppMenu(it.packageName) },
                 )
-            } else FavoritesDock(
-                items = dockItems,
-                coloredCards = coloredCards,
-                iconSize = iconSize,
-                actions = dockActions,
-                iconEpoch = iconEpoch,
-            )
-        },
-        bottomBar = {
-            BottomBar(
-                query = query,
-                onQueryChange = onQueryChange,
-                hint = when {
-                    contactsOn && shortcutsOn -> "Search everything"
-                    contactsOn -> "Search apps and contacts"
-                    shortcutsOn -> "Search apps and shortcuts"
-                    else -> "Search apps"
-                },
-                buttonDescription = "App drawer (hold for Settings)",
-                onButton = onOpenDrawer,
-                onButtonLongClick = onOpenSettings,
-                idleIcon = { SplitDrawerSettingsIcon() },
-                onSearch = {
-                    when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {
-                        SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
-                        SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { onQueryChange("") }
-                        SearchButtonTap.Nothing -> Unit
-                    }
-                },
-                searchDescription = "Open top result or search in the default search app",
-            )
-        },
-    ) { frost, padding ->
-        Box(Modifier.fillMaxSize()) {
-            ResultList(
-                items = items,
-                actions = actions,
-                iconEpoch = iconEpoch,
-                iconSize = iconSize,
-                state = gridState,
-                modifier = frost,
-                contentPadding = padding,
-                singleColumn = singleColumn,
-            )
-            if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
+            },
+            bottomBar = {
+                BottomBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    hint = when {
+                        contactsOn && shortcutsOn -> "Search everything"
+                        contactsOn -> "Search apps and contacts"
+                        shortcutsOn -> "Search apps and shortcuts"
+                        else -> "Search apps"
+                    },
+                    buttonDescription = "App drawer (hold for Settings)",
+                    onButton = onOpenDrawer,
+                    onButtonLongClick = onOpenSettings,
+                    idleIcon = { SplitDrawerSettingsIcon() },
+                    onSearch = {
+                        when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {
+                            SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
+                            SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { onQueryChange("") }
+                            SearchButtonTap.Nothing -> Unit
+                        }
+                    },
+                    searchDescription = "Open top result or search in the default search app",
+                )
+            },
+        ) { frost, padding ->
+            Box(Modifier.fillMaxSize()) {
+                ResultList(
+                    items = items,
+                    actions = actions,
+                    iconEpoch = iconEpoch,
+                    iconSize = iconSize,
+                    state = gridState,
+                    modifier = frost,
+                    contentPadding = padding,
+                    singleColumn = singleColumn,
+                    userScrollEnabled = scrollEnabled,
+                    selectedKey = (overlay as? Overlay.Menu)?.item?.key,
+                )
+                if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
+            }
         }
     }
 }
@@ -260,6 +292,8 @@ fun AppDrawerScreen(
             modifier = frost,
             contentPadding = padding,
             singleColumn = singleColumn,
+            selectedKey = (overlay as? Overlay.Menu)?.item?.key,
+            arriveOnOpen = true,
         )
     }
 }
@@ -288,4 +322,15 @@ private fun rememberResultActions(
             onLongClick = { currentSetOverlay(Overlay.Menu(it, source)) },
         )
     }
+}
+
+/**
+ * The tallest [current] seen for this screen configuration. The window can shrink while the keyboard is up
+ * (adjustResize), and the history must not shorten then; a new window size or font size starts over.
+ */
+@Composable
+private fun rememberStableHeight(current: Dp, vararg configKeys: Any): Dp {
+    val best = remember(*configKeys) { FloatArray(1) }
+    if (current.value > best[0]) best[0] = current.value
+    return best[0].dp
 }

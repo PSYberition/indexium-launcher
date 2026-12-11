@@ -10,7 +10,11 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.UserHandle
 import android.util.LruCache
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -131,6 +135,17 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_LEFT_HANDED, on).apply()
     }
 
+    /** "Max history": how many entries the History page shows; null = as many as fit on the screen. */
+    private val _historyMax = MutableStateFlow(
+        if (prefs.contains(PREF_HISTORY_MAX)) prefs.getInt(PREF_HISTORY_MAX, 0).takeIf { it > 0 } else null,
+    )
+    val historyMax: StateFlow<Int?> = _historyMax.asStateFlow()
+
+    fun setHistoryMax(max: Int?) {
+        _historyMax.value = max
+        prefs.edit().apply { if (max == null) remove(PREF_HISTORY_MAX) else putInt(PREF_HISTORY_MAX, max) }.apply()
+    }
+
     /** "Exclude favorites": on by default, so dock favorites are hidden from the History page. */
     private val _excludeFavorites = MutableStateFlow(loadExcludeFavorites())
     val excludeFavorites: StateFlow<Boolean> = _excludeFavorites.asStateFlow()
@@ -222,12 +237,20 @@ class AppRepository(
     val iconEpoch: StateFlow<Int> = _iconEpoch.asStateFlow()
 
     /** Everything an icon render depends on; replaced as a whole so stale renders can be spotted. */
-    private class RenderConfig(val pack: IconPack?, val style: IconStyle, val sizePx: Int)
+    private class RenderConfig(
+        val pack: IconPack?,
+        val style: IconStyle,
+        val sizePx: Int,
+        /** Rendered icons for exactly this config, so swapping configs swaps the whole set at once. */
+        val cache: LruCache<String, RenderedIcon> = LruCache(ICON_CACHE_SIZE),
+    )
 
     @Volatile private var config = RenderConfig(null, _iconStyle.value, sizePxFor(_iconStyle.value))
     private var packJob: Job? = null
 
-    private val iconCache = LruCache<String, RenderedIcon>(ICON_CACHE_SIZE)
+    private val iconCache: LruCache<String, RenderedIcon> get() = config.cache
+    /** Completes once the saved icon pack is in place, so the first icons are not drawn with system icons. */
+    private val initialPackReady = CompletableDeferred<Unit>()
     private val reloadMutex = Mutex()
     private var reloadJob: Job? = null
     private var started = false
@@ -261,11 +284,31 @@ class AppRepository(
         _iconPack.value = packageName
         packJob?.cancel()
         packJob = scope.launch {
-            val pack = if (packageName == null) null
-            else withContext(Dispatchers.IO) { IconPacks.load(appContext, packageName, densityDpi) }
-            config = RenderConfig(pack, _iconStyle.value, sizePxFor(_iconStyle.value))
-            iconCache.evictAll()
-            _iconEpoch.value++
+            val first = !initialPackReady.isCompleted
+            try {
+                val pack = if (packageName == null) null
+                else withContext(Dispatchers.IO) { IconPacks.load(appContext, packageName, densityDpi) }
+                val next = RenderConfig(pack, _iconStyle.value, sizePxFor(_iconStyle.value))
+                // Draw the installed apps with the new pack before swapping, so the icons on screen stay
+                // until the whole new set is ready instead of going blank and filling back in.
+                if (!first) prerender(next)
+                config = next
+                _iconEpoch.value++
+            } finally {
+                initialPackReady.complete(Unit)
+            }
+        }
+    }
+
+    /** Fills [cfg]'s cache with the installed apps' icons. */
+    private suspend fun prerender(cfg: RenderConfig) = withContext(Dispatchers.IO) {
+        val gate = Semaphore(PRERENDER_PARALLELISM)
+        coroutineScope {
+            for (entry in rawApps.value) {
+                launch {
+                    gate.withPermit { renderApp(cfg, entry)?.let { cfg.cache.put(entry.key, it) } }
+                }
+            }
         }
     }
 
@@ -309,7 +352,6 @@ class AppRepository(
             .apply()
         _iconStyle.value = style
         config = RenderConfig(config.pack, style, sizePxFor(style))
-        iconCache.evictAll()
         _iconEpoch.value++
     }
 
@@ -322,8 +364,13 @@ class AppRepository(
         applyIconPack(_iconPack.value, persist = false)
     }
 
+    @Volatile private var lastIconPacks: List<IconPackInfo>? = null
+
+    /** The pack list from the last lookup, to show at once while a fresh one is gathered. */
+    fun cachedIconPacks(): List<IconPackInfo>? = lastIconPacks
+
     suspend fun installedIconPacks(): List<IconPackInfo> =
-        withContext(Dispatchers.IO) { IconPacks.list(appContext) }
+        withContext(Dispatchers.IO) { IconPacks.list(appContext).also { lastIconPacks = it } }
 
     fun stop() {
         if (!started) return
@@ -375,26 +422,31 @@ class AppRepository(
 
     /** Returns the app icon (shaped per the icon style), loading it off the main thread and caching it. */
     suspend fun loadIcon(entry: AppEntry): RenderedIcon? {
+        initialPackReady.await()
         iconCache.get(entry.key)?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache.get(entry.key) ?: run {
                 val cfg = config
-                val drawable = cfg.pack?.drawableFor(
-                    entry.componentName.packageName, entry.componentName.className,
-                ) ?: runCatching {
-                    launcherApps.getActivityList(entry.componentName.packageName, entry.user)
-                        .firstOrNull { it.componentName == entry.componentName }
-                        ?.getBadgedIcon(densityDpi)
-                }.getOrNull()
-                val icon = drawable?.let {
-                    runCatching {
-                        shaper.render(it, cfg.sizePx, cfg.style, entry.componentName.packageName.hashCode())
-                    }.getOrNull()
-                }
+                val icon = renderApp(cfg, entry)
                 // Don't cache a result computed for a pack or style that has since been replaced.
-                if (icon != null && cfg === config) iconCache.put(entry.key, icon)
+                if (icon != null && cfg === config) cfg.cache.put(entry.key, icon)
                 icon
             }
+        }
+    }
+
+    private fun renderApp(cfg: RenderConfig, entry: AppEntry): RenderedIcon? {
+        val drawable = cfg.pack?.drawableFor(
+            entry.componentName.packageName, entry.componentName.className,
+        ) ?: runCatching {
+            launcherApps.getActivityList(entry.componentName.packageName, entry.user)
+                .firstOrNull { it.componentName == entry.componentName }
+                ?.getBadgedIcon(densityDpi)
+        }.getOrNull()
+        return drawable?.let {
+            runCatching {
+                shaper.render(it, cfg.sizePx, cfg.style, entry.componentName.packageName.hashCode())
+            }.getOrNull()
         }
     }
 
@@ -418,7 +470,7 @@ class AppRepository(
                 val icon = drawable()?.let {
                     runCatching { shaper.render(it, cfg.sizePx, cfg.style, seed) }.getOrNull()
                 }
-                if (icon != null && cfg === config) iconCache.put(key, icon)
+                if (icon != null && cfg === config) cfg.cache.put(key, icon)
                 icon
             }
         }
@@ -444,7 +496,7 @@ class AppRepository(
                     )
                     RenderedIcon(avatar, contactFill = fill)
                 }.getOrNull()
-                if (icon != null && cfg === config) iconCache.put(key, icon)
+                if (icon != null && cfg === config) cfg.cache.put(key, icon)
                 icon
             }
         }
@@ -457,7 +509,7 @@ class AppRepository(
             iconCache.get(key) ?: run {
                 val cfg = config
                 val icon = runCatching { bitmap(cfg.sizePx) }.getOrNull()?.let { RenderedIcon(it) }
-                if (icon != null && cfg === config) iconCache.put(key, icon)
+                if (icon != null && cfg === config) cfg.cache.put(key, icon)
                 icon
             }
         }
@@ -469,6 +521,7 @@ class AppRepository(
      * shape, Force shape, Large icons and Colored cards. Cached under [key].
      */
     suspend fun loadSearchAppIcon(key: String, packageName: String): RenderedIcon? {
+        initialPackReady.await()
         iconCache.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache.get(key) ?: run {
@@ -477,7 +530,7 @@ class AppRepository(
                 val icon = drawable?.let {
                     runCatching { shaper.render(it, cfg.sizePx, cfg.style, packageName.hashCode()) }.getOrNull()
                 }
-                if (icon != null && cfg === config) iconCache.put(key, icon)
+                if (icon != null && cfg === config) cfg.cache.put(key, icon)
                 icon
             }
         }
@@ -564,7 +617,9 @@ class AppRepository(
 
     private companion object {
         const val PREF_ICON_PACK = "icon_pack"
+        const val PREF_HISTORY_MAX = "history_max"
         const val ICON_CACHE_SIZE = 384
+        const val PRERENDER_PARALLELISM = 4
         const val PREF_ICON_LARGE = "icon_large"
         const val PREF_ICON_SHAPE = "icon_shape"
         const val PREF_ICON_FORCE = "icon_force"

@@ -23,9 +23,9 @@ class HistoryTest {
 
     @Test fun capDropsTheOldest() {
         var h = emptyList<String>()
-        for (i in 1..60) h = History.record(h, "app:p$i/.A#0", none)
+        for (i in 1..(History.MAX_ENTRIES + 10)) h = History.record(h, "app:p$i/.A#0", none)
         assertEquals(History.MAX_ENTRIES, h.size)
-        assertEquals("app:p60/.A#0", h.first())
+        assertEquals("app:p${History.MAX_ENTRIES + 10}/.A#0", h.first())
         assertEquals("app:p11/.A#0", h.last())
     }
 

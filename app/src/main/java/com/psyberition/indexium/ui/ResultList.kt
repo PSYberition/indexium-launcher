@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -92,6 +95,11 @@ fun ResultList(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
     singleColumn: Boolean = false,
+    userScrollEnabled: Boolean = true,
+    /** Key of the card whose context menu is open (shown as selected), if any. */
+    selectedKey: String? = null,
+    /** Play the arrival animation for the cards visible as the page opens (the app drawer). */
+    arriveOnOpen: Boolean = false,
 ) {
     val height = cardHeight(iconSize)
     BottomUpGrid(
@@ -101,8 +109,11 @@ fun ResultList(
         contentPadding = contentPadding,
         state = state,
         singleColumn = singleColumn,
+        userScrollEnabled = userScrollEnabled,
+        animateRows = true,
+        arriveOnOpen = arriveOnOpen,
     ) { item, iconOnRight, corners ->
-        ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch)
+        ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch, selected = item.key == selectedKey)
     }
 }
 
@@ -116,8 +127,10 @@ private fun ResultCard(
     height: Dp,
     actions: ResultActions,
     iconEpoch: Int,
+    selected: Boolean,
 ) {
     val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
+    val press = rememberPressMotion()
     // "Colored cards": the card is filled with the icon's background colour (contacts: photo pastel
     // or the surface style); otherwise transparent.
     val (cardColor, labelColor) = cardFill(icon)
@@ -129,10 +142,14 @@ private fun ResultCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
+            .selectedAccent(selected, shape)
+            .then(press.modifier)
             .clip(shape)
             .then(if (cardColor != null) Modifier.background(cardColor) else Modifier)
             .combinedClickable(
-                onClick = { actions.onClick(item) },
+                interactionSource = press.interactionSource,
+                indication = LocalIndication.current,
+                onClick = { press.click { actions.onClick(item) } },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     actions.onLongClick(item)
@@ -181,13 +198,14 @@ internal fun rememberRenderedIcon(
     iconKey: String,
     actions: ResultActions,
     iconEpoch: Int,
-): State<RenderedIcon?> = produceState(
-    initialValue = actions.cachedIcon(iconKey),
-    iconKey, iconEpoch,
-) {
-    // After a pack or style change the old image stays until the new one is ready (no flicker).
-    val fresh = actions.cachedIcon(iconKey) ?: actions.loadIcon(iconKey)
-    if (fresh != null) value = fresh
+): State<RenderedIcon?> {
+    // Keyed by the item only: after a pack or style change the old image stays until the new one is ready.
+    val state = remember(iconKey) { mutableStateOf(actions.cachedIcon(iconKey)) }
+    LaunchedEffect(iconKey, iconEpoch) {
+        val fresh = actions.cachedIcon(iconKey) ?: actions.loadIcon(iconKey)
+        if (fresh != null) state.value = fresh
+    }
+    return state
 }
 
 /** The picture of a card, with the corner badge for shortcuts (their app) and linked contacts (a link). */
