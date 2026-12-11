@@ -89,13 +89,33 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_FORCE_PORTRAIT, on).apply()
     }
 
-    /** "Single column": off by default, shows every card list as one column instead of the two-column grid. */
-    private val _singleColumn = MutableStateFlow(prefs.getBoolean(PREF_SINGLE_COLUMN, false))
+    /**
+     * "Single column": shows every card list as one column instead of the two-column grid. Until the
+     * user flips it, the default follows the screen size (on below 400dp smallest width). The key is
+     * only written by [setSingleColumn], so a missing key means never set.
+     */
+    private var singleColumnChoice: Boolean? = SingleColumn.storedChoice(
+        prefs.contains(PREF_SINGLE_COLUMN),
+        prefs.getBoolean(PREF_SINGLE_COLUMN, false),
+    )
+    private val _singleColumn = MutableStateFlow(resolveSingleColumn())
     val singleColumn: StateFlow<Boolean> = _singleColumn.asStateFlow()
 
+    private fun resolveSingleColumn(): Boolean =
+        SingleColumn.resolve(singleColumnChoice, appContext.resources.configuration.smallestScreenWidthDp)
+
     fun setSingleColumn(on: Boolean) {
+        singleColumnChoice = on
         _singleColumn.value = on
         prefs.edit().putBoolean(PREF_SINGLE_COLUMN, on).apply()
+    }
+
+    /**
+     * Re-applies the screen-size default after a configuration change (for example the system
+     * display size). Does nothing once the user has chosen.
+     */
+    fun refreshSingleColumnDefault() {
+        if (singleColumnChoice == null) _singleColumn.value = resolveSingleColumn()
     }
 
     /** "Left-handed": off by default, so the layout leans right; on mirrors it to the left. */

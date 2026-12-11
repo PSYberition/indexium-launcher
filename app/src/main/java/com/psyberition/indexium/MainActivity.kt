@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         keepSystemBarIconsLight()
         viewModel.refreshSources()
+        viewModel.refreshSingleColumnDefault()
         resumeTick.intValue++
         if (skipNextHomeReset) skipNextHomeReset = false else homeResetCount.intValue++
     }

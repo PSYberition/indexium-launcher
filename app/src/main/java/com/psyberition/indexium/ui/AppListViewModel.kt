@@ -131,6 +131,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     val singleColumn: StateFlow<Boolean> = repository.singleColumn
     fun setSingleColumn(on: Boolean) = repository.setSingleColumn(on)
+    fun refreshSingleColumnDefault() = repository.refreshSingleColumnDefault()
 
     val leftHanded: StateFlow<Boolean> = repository.leftHanded
     fun setLeftHanded(on: Boolean) = repository.setLeftHanded(on)
