@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4
+
+- New: a short basics tutorial on first launch. Five quick cards explain searching, the app
+  drawer, long-pressing an app for its menu, favorites and where Settings is. Every card has a
+  Skip button, and Back closes it too. You can see it again with **Replay tutorial** in
+  Settings > System. If you already use Indexium, updating won't show it.
+- Fixed: uninstalling an app from the app drawer's menu no longer sends you back to the home
+  screen. You stay in the drawer where you were, whether you confirm or cancel the uninstall.
+
 ## 0.9.3
 
 - Icon packs load much faster. Indexium now only looks up icons for the apps you have installed, and

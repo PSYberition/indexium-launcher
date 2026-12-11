@@ -27,8 +27,8 @@ class SettingsLayoutTest {
         val ids = entries().map { it.id }
         // Bottom-up list: the last entries are shown at the top.
         assertEquals(
-            listOf(SettingId.About, SettingId.FactoryReset, SettingId.Reload, SettingId.DefaultLauncher, "header_system"),
-            ids.takeLast(5),
+            listOf(SettingId.About, SettingId.ReplayTutorial, SettingId.FactoryReset, SettingId.Reload, SettingId.DefaultLauncher, "header_system"),
+            ids.takeLast(6),
         )
         // Default launcher and reload were moved out of General.
         assertFalse(ids.take(4).contains(SettingId.DefaultLauncher))
@@ -41,7 +41,8 @@ class SettingsLayoutTest {
         val all = entries()
         assertTrue(filterSettings(all, "factory reset").any { it.id == SettingId.FactoryReset })
         assertTrue(filterSettings(all, "restart").any { it.id == SettingId.Reload })
-        assertTrue(filterSettings(all, "system").map { it.id }.containsAll(listOf(SettingId.Reload, SettingId.FactoryReset, SettingId.DefaultLauncher, SettingId.About)))
+        assertTrue(filterSettings(all, "system").map { it.id }.containsAll(listOf(SettingId.Reload, SettingId.FactoryReset, SettingId.DefaultLauncher, SettingId.About, SettingId.ReplayTutorial)))
+        assertTrue(filterSettings(all, "tutorial").any { it.id == SettingId.ReplayTutorial })
         assertTrue(all.filter { it.id in listOf(SettingId.Reload, SettingId.FactoryReset) }.all { it.description != null && it.kind == SettingKind.Action })
     }
 }

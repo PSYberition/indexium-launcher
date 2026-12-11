@@ -174,7 +174,9 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshSingleColumnDefault()
         updater.onResume()
         resumeTick.intValue++
-        if (skipNextHomeReset) skipNextHomeReset = false else homeResetCount.intValue++
+        // Coming back from the uninstall prompt is not "coming home": stay on the current page.
+        val fromUninstall = viewModel.consumeReturningFromUninstall()
+        if (skipNextHomeReset || fromUninstall) skipNextHomeReset = false else homeResetCount.intValue++
     }
 
     private fun isDefaultLauncher(): Boolean {
@@ -358,6 +360,11 @@ class MainActivity : ComponentActivity() {
                 }
                 }
                 updater.Prompt()
+                val tutorial by viewModel.tutorial.collectAsState()
+                LaunchedEffect(Unit) { viewModel.showTutorialIfUnseen(com.psyberition.indexium.data.TutorialStore.BASICS) }
+                tutorial?.let { id ->
+                    com.psyberition.indexium.ui.TutorialOverlay(id = id, onFinish = viewModel::finishTutorial)
+                }
                 }
                 }
               }
@@ -530,6 +537,10 @@ private fun SettingsScreen(
             when (id) {
                 SettingId.Reload -> AppLifecycle.restart(context)
                 SettingId.FactoryReset -> dialog = SettingsDialog.FactoryReset
+                SettingId.ReplayTutorial -> {
+                    viewModel.replayBasicsTutorial()
+                    onBack()
+                }
                 SettingId.DefaultLauncher -> onSetDefault()
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape

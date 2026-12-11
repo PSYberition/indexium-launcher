@@ -23,6 +23,7 @@ import com.psyberition.indexium.data.LinkState
 import com.psyberition.indexium.data.RenderedIcon
 import com.psyberition.indexium.data.SearchRepository
 import com.psyberition.indexium.data.ShortcutEntry
+import com.psyberition.indexium.data.TutorialStore
 import kotlinx.coroutines.Dispatchers
 import com.psyberition.indexium.data.SEARCH_APP_ICON_PREFIX
 import com.psyberition.indexium.data.SearchApp
@@ -48,6 +49,29 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     private val historyStore = HistoryStore(application, viewModelScope)
     private val favoriteStore = FavoritesStore(application)
+    private val tutorials = TutorialStore(application)
+
+    private val _tutorial = MutableStateFlow<String?>(null)
+
+    /** The tutorial on screen (an id such as [TutorialStore.BASICS]), or null. */
+    val tutorial: StateFlow<String?> = _tutorial.asStateFlow()
+
+    /** Shows the tutorial [id] if it hasn't been seen yet (for the first time its screen opens). */
+    fun showTutorialIfUnseen(id: String) {
+        if (!tutorials.isSeen(id)) _tutorial.value = id
+    }
+
+    /** Skip, Done or Back: closes the tutorial on screen and marks it seen. */
+    fun finishTutorial() {
+        _tutorial.value?.let(tutorials::markSeen)
+        _tutorial.value = null
+    }
+
+    /** Settings > System > Replay tutorial: shows the basics tour again. */
+    fun replayBasicsTutorial() {
+        tutorials.reset(TutorialStore.BASICS)
+        _tutorial.value = TutorialStore.BASICS
+    }
 
     val apps: StateFlow<List<AppEntry>> = repository.apps
 
@@ -216,6 +240,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
+        tutorials.settleBasics()
         historyStore.start()
         repository.start()
         search.start()
@@ -269,8 +294,21 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     /** Opens the system uninstall prompt; the app list refreshes when the launcher is next resumed. */
     fun uninstall(entry: AppEntry) {
-        if (repository.uninstall(entry)) pendingUninstallRefresh = true else toast("Couldn't start the uninstall")
+        if (repository.uninstall(entry)) {
+            pendingUninstallRefresh = true
+            returningFromUninstall = true
+        } else {
+            toast("Couldn't start the uninstall")
+        }
     }
+
+    /**
+     * True once after [uninstall] opened the system uninstall prompt, so the resume that follows
+     * (confirmed or canceled) keeps the current page and scroll position instead of going home.
+     */
+    fun consumeReturningFromUninstall(): Boolean = returningFromUninstall.also { returningFromUninstall = false }
+
+    private var returningFromUninstall = false
 
     private var pendingUninstallRefresh = false
 

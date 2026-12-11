@@ -89,6 +89,7 @@ object SettingId {
     const val PickWallpaper = "pick_wallpaper"
     const val About = "about"
     const val FactoryReset = "factory_reset"
+    const val ReplayTutorial = "replay_tutorial"
 }
 
 @Stable
@@ -241,12 +242,18 @@ fun buildSettingEntries(
 ) + updateRows + listOf(
     // The System section sits where the Info/Credits entry was (the top of the bottom-up list).
     // Rows are listed bottom-up, so on screen they read: Default launcher, Reload app,
-    // Factory reset, Info and Credits.
+    // Factory reset, Replay tutorial, Info and Credits.
     SettingEntry(
         SettingId.About, app.name, SettingKind.About,
         subtitle = "Version ${app.versionName}",
         keywords = "about info credits licenses version system",
         iconRes = R.drawable.ic_info,
+    ),
+    SettingEntry(
+        SettingId.ReplayTutorial, "Replay tutorial", SettingKind.Action,
+        description = "Show the basics tutorial again",
+        keywords = "replay tutorial tour basics introduction help guide system",
+        iconRes = R.drawable.ic_info_outline,
     ),
     SettingEntry(
         SettingId.FactoryReset, "Factory reset", SettingKind.Action,
