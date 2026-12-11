@@ -67,6 +67,9 @@ import com.psyberition.indexium.ui.CreditsPage
 import com.psyberition.indexium.update.AppUpdater
 import com.psyberition.indexium.update.Updaters
 import com.psyberition.indexium.ui.ResetHistoryDialog
+import com.psyberition.indexium.ui.FactoryResetDialog
+import com.psyberition.indexium.data.AppLifecycle
+import com.psyberition.indexium.data.FactoryReset
 import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
@@ -463,6 +466,14 @@ private fun SettingsScreen(
             },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.FactoryReset -> FactoryResetDialog(
+            onConfirm = {
+                dialog = null
+                FactoryReset.wipeAll(context)
+                AppLifecycle.restart(context)
+            },
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.DefaultSearch -> DefaultSearchDialog(
             apps = enabledSearchAppList,
             vm = viewModel,
@@ -504,10 +515,8 @@ private fun SettingsScreen(
     val handlers = SettingsHandlers(
         onClick = { id ->
             when (id) {
-                SettingId.Reload -> {
-                    viewModel.reloadAll()
-                    Toast.makeText(context, "Reloading apps and icons", Toast.LENGTH_SHORT).show()
-                }
+                SettingId.Reload -> AppLifecycle.restart(context)
+                SettingId.FactoryReset -> dialog = SettingsDialog.FactoryReset
                 SettingId.DefaultLauncher -> onSetDefault()
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape

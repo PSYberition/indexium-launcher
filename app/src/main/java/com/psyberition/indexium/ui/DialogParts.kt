@@ -252,16 +252,24 @@ internal fun DialogTextField(
     )
 }
 
-/** A pill-shaped text button. [primary] fills it white. */
+/** Error red for destructive actions such as Factory reset. */
+private val DestructiveRed = Color(0xFFB3261E)
+
+/** A pill-shaped text button. [primary] fills it white; [destructive] fills it error red. */
 @Composable
-internal fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, iconRes: Int? = null, primary: Boolean = false, enabled: Boolean = true) {
+internal fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, iconRes: Int? = null, primary: Boolean = false, enabled: Boolean = true, destructive: Boolean = false) {
     val surface = LocalSurface.current
-    val fg = if (primary) surface.primaryContent else surface.content
+    val fg = if (destructive) Color.White else if (primary) surface.primaryContent else surface.content
+    val bg = when {
+        destructive -> DestructiveRed
+        primary -> surface.primaryFill.copy(alpha = if (enabled) surface.primaryFill.alpha else 0.35f)
+        else -> surface.control
+    }
     Row(
         modifier
             .height(44.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(if (primary) surface.primaryFill.copy(alpha = if (enabled) surface.primaryFill.alpha else 0.35f) else surface.control)
+            .background(bg)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

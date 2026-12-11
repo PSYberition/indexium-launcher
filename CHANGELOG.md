@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2
+
+- Settings info buttons now sit on the side opposite the row's switch or icon, so mirrored
+  two-column cards mirror their info buttons too.
+- New **System** section at the top of Settings, where Info and Credits used to be. It holds
+  **Default launcher**, **Reload app** (a full restart of Indexium, replacing "Reload apps"),
+  **Factory reset** (asks first, then erases all settings, history, favorites, tags, renames, links
+  and search apps and restarts as a fresh install) and **Info and Credits**.
+
 ## 0.9.1
 
 - The update check no longer downloads or installs updates. The update card's **Download** button opens

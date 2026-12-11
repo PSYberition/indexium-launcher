@@ -87,6 +87,7 @@ object SettingId {
     const val ChangeWallpaper = "change_wallpaper"
     const val PickWallpaper = "pick_wallpaper"
     const val About = "about"
+    const val FactoryReset = "factory_reset"
 }
 
 @Stable
@@ -117,18 +118,6 @@ fun buildSettingEntries(
     searchAppsSummary: String = "",
     updateRows: List<SettingEntry> = emptyList(),
 ): List<SettingEntry> = listOf(
-    SettingEntry(
-        SettingId.Reload, "Reload apps", SettingKind.Action,
-        description = "Rescan apps and icons",
-        keywords = "refresh rescan update apps icons list",
-        iconRes = R.drawable.ic_refresh,
-    ),
-    SettingEntry(
-        SettingId.DefaultLauncher, "Default launcher", SettingKind.Action,
-        subtitle = if (isDefaultLauncher) "Indexium is your default" else "Make Indexium your home app",
-        keywords = "home launcher set default role",
-        iconRes = R.drawable.ic_home,
-    ),
     SettingEntry(
         SettingId.CompactSearchBar, "Compact search bar", SettingKind.Toggle,
         description = "Smaller search bar (52dp)",
@@ -242,12 +231,34 @@ fun buildSettingEntries(
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
 ) + updateRows + listOf(
+    // The System section sits where the Info/Credits entry was (the top of the bottom-up list).
+    // Rows are listed bottom-up, so on screen they read: Default launcher, Reload app,
+    // Factory reset, Info and Credits.
     SettingEntry(
         SettingId.About, app.name, SettingKind.About,
         subtitle = "Version ${app.versionName}",
-        keywords = "about info credits licenses version",
+        keywords = "about info credits licenses version system",
         iconRes = R.drawable.ic_info,
     ),
+    SettingEntry(
+        SettingId.FactoryReset, "Factory reset", SettingKind.Action,
+        description = "Erase everything and start over like a fresh install",
+        keywords = "factory reset wipe clear erase all data defaults customization history favorites tags system",
+        iconRes = R.drawable.ic_delete,
+    ),
+    SettingEntry(
+        SettingId.Reload, "Reload app", SettingKind.Action,
+        description = "Fully restart Indexium, for debugging",
+        keywords = "reload restart force restart reboot refresh rescan apps icons debug system",
+        iconRes = R.drawable.ic_refresh,
+    ),
+    SettingEntry(
+        SettingId.DefaultLauncher, "Default launcher", SettingKind.Action,
+        subtitle = if (isDefaultLauncher) "Indexium is your default" else "Make Indexium your home app",
+        keywords = "home launcher set default role system",
+        iconRes = R.drawable.ic_home,
+    ),
+    SettingEntry("header_system", "System", SettingKind.Header),
 )
 
 /** Keeps the settings matching every word of [query] in title, subtitle, description or keywords. No headers when searching. */
@@ -337,8 +348,8 @@ private fun SettingCard(
     ) {
         val text: @Composable (Modifier, TextAlign) -> Unit = { m, align -> SettingText(entry, align, m) }
         val info: @Composable () -> Unit = { if (entry.description != null) InfoButton(entry.title, onInfo) }
-        // The info button sits on the trailing (right) edge, or the leading (left) edge when Left-handed.
-        val infoOnLeft = LocalHandedness.current == Handedness.Left
+        // Opposite the glyph/switch, so mirrored two-column cards mirror their info buttons too.
+        val infoOnLeft = infoButtonOnLeft(glyphOnRight)
         if (infoOnLeft) info()
         if (!glyphOnRight) {
             Glyph(entry)
@@ -352,6 +363,14 @@ private fun SettingCard(
         if (!infoOnLeft) info()
     }
 }
+
+/**
+ * Whether a settings card's info button goes on the left edge. The glyph or switch sits on the
+ * card's outer edge: left column left, right column right, and full-width cards (single column or
+ * a lone card) follow the handedness. All of that is already folded into [glyphOnRight] by the grid,
+ * so the info button simply takes the other side. Rows without a switch use the same side.
+ */
+internal fun infoButtonOnLeft(glyphOnRight: Boolean): Boolean = glyphOnRight
 
 /** The small outlined info icon that opens a setting's description. */
 @Composable

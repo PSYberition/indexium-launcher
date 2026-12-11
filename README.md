@@ -63,6 +63,10 @@ Pressing Home returns to History and clears the search.
 - **Force portrait** (on by default).
 - **Wallpaper** section in Settings: open the system wallpaper picker, or choose a photo from your
   gallery and set it on Home, Lock or both.
+- **System** section in Settings: set the default launcher, **Reload app** (fully restart Indexium,
+  handy for debugging), **Factory reset** (erase all customization, history, favorites, tags and
+  settings, after a confirmation) and Info and Credits.
+- Each settings row with a description has a small info button, on the side opposite its switch or icon.
 
 **Updates (GitHub build)**
 - The GitHub build checks this repository's releases and links to the download. See below.

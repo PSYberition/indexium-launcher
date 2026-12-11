@@ -46,7 +46,7 @@ import com.psyberition.indexium.data.WallpaperTarget
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch, SearchApps, WallpaperTarget }
+enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
@@ -260,6 +260,29 @@ fun ResetHistoryDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         ) {
             PillButton("Cancel", onDismiss)
             PillButton("Reset", onConfirm, primary = true)
+        }
+    }
+}
+
+/** Asks before a factory reset, which erases everything the app has stored. */
+@Composable
+fun FactoryResetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    LauncherDialog(onDismiss) {
+        DialogTitle("Factory reset?")
+        Text(
+            text = "This erases all customization and data: settings, history, favorites, tags, " +
+                "renames, links and search apps. Indexium restarts as if it was just installed. " +
+                "This can't be undone.",
+            modifier = Modifier.padding(horizontal = 24.dp),
+            color = LocalSurface.current.contentMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
+        ) {
+            PillButton("Cancel", onDismiss)
+            PillButton("Reset", onConfirm, destructive = true)
         }
     }
 }
