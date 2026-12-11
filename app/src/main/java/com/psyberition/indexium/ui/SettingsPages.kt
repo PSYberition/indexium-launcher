@@ -142,6 +142,9 @@ private fun Row2(
 
 private const val SPONSORS_URL = "https://github.com/sponsors/PSYberition"
 
+// Set to true to show the Support / Donate row on the Credits page once GitHub Sponsors is live.
+private const val SPONSORS_ENABLED = false
+
 private val Libraries = listOf(
     "AndroidX Jetpack Compose (UI, Foundation, Material 3)" to "Apache License 2.0",
     "AndroidX Core KTX, Activity, Lifecycle" to "Apache License 2.0",
@@ -160,7 +163,7 @@ fun CreditsPage(app: AppInfo, onBack: () -> Unit) {
                 Row2("Made by PSYberition")
             }
         }
-        item {
+        if (SPONSORS_ENABLED) item {
             NavyCard {
                 Row2(
                     "Support / Donate",

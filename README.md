@@ -117,4 +117,4 @@ Made by PSYberition. Indexium uses these open-source libraries:
 
 ## License
 
-No license has been chosen for this project yet.
+Indexium Launcher is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
