@@ -150,7 +150,7 @@ private val Libraries = listOf(
 )
 
 @Composable
-fun CreditsPage(app: AppInfo, iconPackName: String?, onBack: () -> Unit) {
+fun CreditsPage(app: AppInfo, onBack: () -> Unit) {
     val context = LocalContext.current
     PageScaffold(title = "Credits & Info", onBack = onBack) {
         item {
@@ -158,7 +158,6 @@ fun CreditsPage(app: AppInfo, iconPackName: String?, onBack: () -> Unit) {
                 Row2(app.name, "Version ${app.versionName} (build ${app.versionCode})")
                 Row2("Package", app.packageName)
                 Row2("Made by PSYberition")
-                if (iconPackName != null) Row2("Icons", iconPackName)
             }
         }
         item {

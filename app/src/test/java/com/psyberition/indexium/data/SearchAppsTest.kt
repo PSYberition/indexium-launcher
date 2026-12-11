@@ -216,4 +216,36 @@ class SearchAppsTest {
         assertEquals(spotify, default)
         assertEquals(listOf(spotify, google, maps), SearchApps.defaultFirst(enabled, default))
     }
+
+    private fun pkgs(list: List<SearchApp>) = list.map { it.packageName }
+    private val a = app("a", "A")
+    private val b = app("b", "B")
+    private val c = app("c", "C")
+    private val d = app("d", "D")
+
+    @Test fun equalCountsKeepSharedAppsInTheirFavoritesSlot() {
+        // favorites [c, x, a], search apps [a, b, c]: c stays in slot 0, a in slot 2, b fills the gap.
+        val result = SearchApps.alignToFavorites(listOf(a, b, c), listOf("c", null, "a"))
+        assertEquals(listOf("c", "b", "a"), pkgs(result))
+    }
+
+    @Test fun equalCountsFillFreeSlotsInTheGivenOrder() {
+        val result = SearchApps.alignToFavorites(listOf(a, b, c, d), listOf(null, "d", null, "a"))
+        assertEquals(listOf("b", "d", "c", "a"), pkgs(result))
+    }
+
+    @Test fun differentCountsPutSharedAppsFirstInFavoritesOrder() {
+        val result = SearchApps.alignToFavorites(listOf(a, b, c, d), listOf("c", "x", "a"))
+        assertEquals(listOf("c", "a", "b", "d"), pkgs(result))
+    }
+
+    @Test fun noSharedAppsLeavesTheOrderAlone() {
+        assertEquals(listOf(a, b), SearchApps.alignToFavorites(listOf(a, b), listOf("x", null)))
+        assertEquals(listOf(a, b), SearchApps.alignToFavorites(listOf(a, b), emptyList()))
+    }
+
+    @Test fun equalCountsWithEverythingSharedFollowFavoritesOrder() {
+        val result = SearchApps.alignToFavorites(listOf(a, b, c), listOf("b", "c", "a"))
+        assertEquals(listOf("b", "c", "a"), pkgs(result))
+    }
 }

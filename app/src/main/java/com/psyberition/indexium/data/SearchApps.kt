@@ -138,6 +138,34 @@ object SearchApps {
         val first = apps.firstOrNull { it.packageName == default.packageName } ?: return apps
         return listOf(first) + apps.filter { it.packageName != first.packageName }
     }
+
+    /**
+     * The search apps bar order against the favorites dock. [favoritePackages] is the dock in order,
+     * one entry per favorite: the package of an app, or null for a contact or shortcut.
+     *
+     * Apps in both lists are "shared". With equal counts every shared app keeps its exact dock slot
+     * (the rest fill the free slots in their given order), so they don't jump when the bar replaces
+     * the dock while searching. With different counts the shared apps come first in dock order,
+     * followed by the remaining apps.
+     */
+    fun alignToFavorites(apps: List<SearchApp>, favoritePackages: List<String?>): List<SearchApp> {
+        val byPackage = apps.associateBy { it.packageName }
+        val slots = LinkedHashMap<String, Int>() // shared package -> first dock slot
+        favoritePackages.forEachIndexed { slot, pkg ->
+            if (pkg != null && pkg in byPackage) slots.putIfAbsent(pkg, slot)
+        }
+        if (slots.isEmpty()) return apps
+        val rest = apps.filter { it.packageName !in slots }
+        if (favoritePackages.size != apps.size) {
+            return slots.keys.map { byPackage.getValue(it) } + rest
+        }
+        val result = arrayOfNulls<SearchApp>(apps.size)
+        for ((pkg, slot) in slots) result[slot] = byPackage.getValue(pkg)
+        val remaining = rest.iterator()
+        for (i in result.indices) if (result[i] == null && remaining.hasNext()) result[i] = remaining.next()
+        return result.filterNotNull()
+    }
+
     /** A resolved default handler: its package and activity class (either may be null). */
     data class Resolved(val packageName: String?, val className: String?)
 

@@ -7,6 +7,9 @@
     <!-- For the Uninstall action of an app's long-press menu (ACTION_DELETE). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Set the wallpaper from the Wallpaper section of Settings (normal permission, granted at install). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- Direct calling from the contact card's call button (ACTION_CALL); asked for on first use. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
 

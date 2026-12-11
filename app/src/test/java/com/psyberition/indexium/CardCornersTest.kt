@@ -1,6 +1,7 @@
 package com.psyberition.indexium
 
 import com.psyberition.indexium.ui.CardCorners
+import com.psyberition.indexium.ui.GridRow
 import com.psyberition.indexium.ui.bottomUpRows
 import com.psyberition.indexium.ui.cardCorners
 import com.psyberition.indexium.ui.gridCorners
@@ -80,5 +81,20 @@ class CardCornersTest {
         assertEquals(big(tl = true, bl = true), searchBarCorners(SearchBarPart.Pill))
         // Button: right (outer) corners large, left (facing the pill) small.
         assertEquals(big(tr = true, br = true), searchBarCorners(SearchBarPart.Button))
+    }
+
+    @Test fun singleColumnRoundsOnlyTheTopAndBottomOfTheBlock() {
+        val rows = listOf(GridRow.Single("1"), GridRow.Single("2"), GridRow.Single("3"))
+        assertEquals(big(bl = true, br = true), gridCorners(rows, 0).right)
+        assertEquals(big(), gridCorners(rows, 1).right)
+        assertEquals(big(tl = true, tr = true), gridCorners(rows, 2).right)
+        assertEquals(CardCorners.All, gridCorners(listOf(GridRow.Single("1")), 0).right)
+    }
+
+    @Test fun spanningLoneCardOnTopOfPairsRoundsOnlyItsTopCorners() {
+        val rows = listOf(GridRow.Pair("1", "2"), GridRow.Single("3"))
+        assertEquals(big(tl = true, tr = true), gridCorners(rows, 1).right)
+        assertEquals(big(bl = true), gridCorners(rows, 0).left)
+        assertEquals(big(br = true), gridCorners(rows, 0).right)
     }
 }

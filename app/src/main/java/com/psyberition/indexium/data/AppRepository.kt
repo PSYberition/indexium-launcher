@@ -80,6 +80,24 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_COMPACT_SEARCH_BAR, on).apply()
     }
 
+    /** "Force portrait": on by default, locks the launcher to portrait. */
+    private val _forcePortrait = MutableStateFlow(prefs.getBoolean(PREF_FORCE_PORTRAIT, true))
+    val forcePortrait: StateFlow<Boolean> = _forcePortrait.asStateFlow()
+
+    fun setForcePortrait(on: Boolean) {
+        _forcePortrait.value = on
+        prefs.edit().putBoolean(PREF_FORCE_PORTRAIT, on).apply()
+    }
+
+    /** "Single column": off by default, shows the app drawer as one column instead of the two-column grid. */
+    private val _singleColumn = MutableStateFlow(prefs.getBoolean(PREF_SINGLE_COLUMN, false))
+    val singleColumn: StateFlow<Boolean> = _singleColumn.asStateFlow()
+
+    fun setSingleColumn(on: Boolean) {
+        _singleColumn.value = on
+        prefs.edit().putBoolean(PREF_SINGLE_COLUMN, on).apply()
+    }
+
     /** "Exclude favorites": on by default, so dock favorites are hidden from the History page. */
     private val _excludeFavorites = MutableStateFlow(loadExcludeFavorites())
     val excludeFavorites: StateFlow<Boolean> = _excludeFavorites.asStateFlow()
@@ -519,6 +537,8 @@ class AppRepository(
         const val PREF_ICON_FORCE = "icon_force"
         const val PREF_COLORED_CARDS = "colored_cards"
         const val PREF_COMPACT_SEARCH_BAR = "compact_search_bar"
+        const val PREF_FORCE_PORTRAIT = "force_portrait"
+        const val PREF_SINGLE_COLUMN = "single_column"
         const val PREF_EXCLUDE_FAVORITES = "exclude_favorites"
         const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"

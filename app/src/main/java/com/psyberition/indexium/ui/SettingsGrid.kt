@@ -72,6 +72,10 @@ object SettingId {
     const val SurfaceStyle = "surface_style"
     const val DefaultSearch = "default_search"
     const val SearchApps = "search_apps"
+    const val ForcePortrait = "force_portrait"
+    const val SingleColumn = "single_column"
+    const val ChangeWallpaper = "change_wallpaper"
+    const val PickWallpaper = "pick_wallpaper"
     const val About = "about"
 }
 
@@ -94,6 +98,8 @@ fun buildSettingEntries(
     shortcutsEnabled: Boolean = false,
     shortcutsAccess: Boolean = true,
     compactSearchBar: Boolean = false,
+    forcePortrait: Boolean = true,
+    singleColumn: Boolean = false,
     excludeFavorites: Boolean = true,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
     defaultSearchLabel: String = "Google",
@@ -117,6 +123,18 @@ fun buildSettingEntries(
         keywords = "search bar size compact small height layout",
         checked = compactSearchBar,
     ),
+    SettingEntry(
+        SettingId.ForcePortrait, "Force portrait", SettingKind.Toggle,
+        subtitle = "Lock to portrait",
+        keywords = "orientation rotate rotation landscape lock screen",
+        checked = forcePortrait,
+    ),
+    SettingEntry(
+        SettingId.SingleColumn, "Single column", SettingKind.Toggle,
+        subtitle = "App drawer as one list",
+        keywords = "apps drawer list grid columns layout",
+        checked = singleColumn,
+    ),
     SettingEntry("header_general", "General", SettingKind.Header),
     SettingEntry(
         SettingId.SurfaceStyle, "Surface style", SettingKind.Choice,
@@ -124,6 +142,19 @@ fun buildSettingEntries(
         keywords = "appearance surface style opacity amoled dark transparent light flashbang search bar settings cards dialogs",
     ),
     SettingEntry("header_appearance", "Appearance", SettingKind.Header),
+    SettingEntry(
+        SettingId.PickWallpaper, "Pick from gallery", SettingKind.Action,
+        subtitle = "Choose a photo to set",
+        keywords = "wallpaper background photo image picture gallery home lock screen",
+        iconRes = R.drawable.ic_image,
+    ),
+    SettingEntry(
+        SettingId.ChangeWallpaper, "Change wallpaper", SettingKind.Action,
+        subtitle = "Open the system picker",
+        keywords = "wallpaper background theme live system home lock screen",
+        iconRes = R.drawable.ic_open_in_new,
+    ),
+    SettingEntry("header_wallpaper", "Wallpaper", SettingKind.Header),
     SettingEntry(
         SettingId.ResetHistory, "Reset history", SettingKind.Action,
         subtitle = "Clear recent items",

@@ -63,10 +63,15 @@ fun rememberEnabledSearchAppList(vm: AppListViewModel): List<SearchApp> {
 
 /** Installed search apps with the default first, for the search apps bar. */
 @Composable
-fun rememberSearchAppsBar(vm: AppListViewModel): List<SearchApp> {
+fun rememberSearchAppsBar(vm: AppListViewModel, favoriteCapacity: Int): List<SearchApp> {
     val apps = rememberEnabledSearchAppList(vm)
     val default = rememberDefaultSearchApp(vm)
-    return remember(apps, default) { SearchApps.defaultFirst(apps, default) }
+    val favorites by vm.favorites.collectAsState()
+    return remember(apps, default, favorites, favoriteCapacity) {
+        // Shared apps line up with the favorites dock (see SearchApps.alignToFavorites).
+        val dock = favorites.take(favoriteCapacity).map { (it as? AppItem)?.app?.componentName?.packageName }
+        SearchApps.alignToFavorites(SearchApps.defaultFirst(apps, default), dock)
+    }
 }
 
 /** The default search app (the Google app unless changed in Settings > Search), or null if none. */

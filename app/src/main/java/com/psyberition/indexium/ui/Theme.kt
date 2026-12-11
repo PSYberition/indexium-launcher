@@ -95,7 +95,7 @@ fun searchBarHeight(iconLarge: Boolean, compact: Boolean): Dp =
     if (compact) CompactSearchBarHeight else maxOf(CompactSearchBarHeight, cardHeight(if (iconLarge) CardIconSizeLarge else CardIconSize))
 
 /** Gap between the favorites dock and the search pill below it. */
-val DockGap = 6.dp
+val DockGap = 14.dp
 
 /** Side margin and gap above the navigation bar / keyboard for the search pill. */
 val SearchBarSideMargin = 12.dp

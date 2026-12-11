@@ -126,6 +126,12 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val compactSearchBar: StateFlow<Boolean> = repository.compactSearchBar
     fun setCompactSearchBar(on: Boolean) = repository.setCompactSearchBar(on)
 
+    val forcePortrait: StateFlow<Boolean> = repository.forcePortrait
+    fun setForcePortrait(on: Boolean) = repository.setForcePortrait(on)
+
+    val singleColumn: StateFlow<Boolean> = repository.singleColumn
+    fun setSingleColumn(on: Boolean) = repository.setSingleColumn(on)
+
     val excludeFavorites: StateFlow<Boolean> = repository.excludeFavorites
     fun setExcludeFavorites(on: Boolean) = repository.setExcludeFavorites(on)
 

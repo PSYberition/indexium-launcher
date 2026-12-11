@@ -69,7 +69,7 @@ fun HistoryScreen(
     val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
     val dockItems = remember(favorites, capacity) { favorites.take(capacity) }
     // While searching, the search apps bar takes the dock's place.
-    val searchApps = rememberSearchAppsBar(viewModel)
+    val searchApps = rememberSearchAppsBar(viewModel, capacity)
     val showSearchApps = searching && searchApps.isNotEmpty()
     val dockHeight = if (if (searching) showSearchApps else dockItems.isNotEmpty()) cardHeight(iconSize) else 0.dp
 
@@ -192,6 +192,7 @@ fun AppDrawerScreen(
     var overlay by remember { mutableStateOf<Overlay?>(null) }
 
     val items = remember(directory, query) { directory.appResults(query) }
+    val singleColumn by viewModel.singleColumn.collectAsState()
 
     val back = {
         focusManager.clearFocus(force = true)
@@ -206,10 +207,10 @@ fun AppDrawerScreen(
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
     val hasDefaultSearchApp = rememberDefaultSearchApp(viewModel) != null
     // The search apps bar, in the same spot above the pill as History's dock.
-    val searchApps = rememberSearchAppsBar(viewModel)
-    val showSearchApps = query.isNotBlank() && searchApps.isNotEmpty()
     val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
     val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
+    val searchApps = rememberSearchAppsBar(viewModel, capacity)
+    val showSearchApps = query.isNotBlank() && searchApps.isNotEmpty()
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
@@ -256,6 +257,8 @@ fun AppDrawerScreen(
             state = gridState,
             modifier = frost,
             contentPadding = padding,
+            singleColumn = singleColumn,
+            spanLoneItem = true,
         )
     }
 }

@@ -91,6 +91,8 @@ fun ResultList(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
+    singleColumn: Boolean = false,
+    spanLoneItem: Boolean = false,
 ) {
     val height = cardHeight(iconSize)
     BottomUpGrid(
@@ -99,6 +101,8 @@ fun ResultList(
         modifier = modifier,
         contentPadding = contentPadding,
         state = state,
+        singleColumn = singleColumn,
+        spanLoneItem = spanLoneItem,
     ) { item, iconOnRight, corners ->
         ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch)
     }

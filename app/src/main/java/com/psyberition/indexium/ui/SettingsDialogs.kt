@@ -40,10 +40,11 @@ import com.psyberition.indexium.R
 import com.psyberition.indexium.data.IconPackInfo
 import com.psyberition.indexium.data.IconShape
 import com.psyberition.indexium.data.SurfaceStyle
+import com.psyberition.indexium.data.WallpaperTarget
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch, SearchApps }
+enum class SettingsDialog { IconPack, IconShape, SurfaceStyle, ResetHistory, DefaultSearch, SearchApps, WallpaperTarget }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
@@ -69,6 +70,22 @@ fun IconPackDialog(
                     if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(DialogOptionIconSize))
                     else Spacer(Modifier.size(DialogOptionIconSize))
                 }
+            }
+        }
+        DialogNote("Try Pix Material Expressive")
+    }
+}
+
+/** Where a picked photo goes: the home screen, the lock screen or both. Choosing an option applies it. */
+@Composable
+fun WallpaperTargetDialog(
+    onSelect: (WallpaperTarget) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogFrame(title = "Set wallpaper on", onDismiss = onDismiss) {
+        for (target in WallpaperTarget.entries) {
+            DialogOptionRow(target.label, false, { onSelect(target) }) {
+                Spacer(Modifier.size(DialogOptionIconSize))
             }
         }
     }

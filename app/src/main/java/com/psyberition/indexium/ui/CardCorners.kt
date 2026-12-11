@@ -49,11 +49,16 @@ data class RowCorners(val left: CardCorners?, val right: CardCorners)
  */
 internal fun <T> gridCorners(rows: List<GridRow<T>>, index: Int): RowCorners {
     val row = rows[index]
+    if (row is GridRow.Single<T>) {
+        // A column of touching cards: only the block's top and bottom corners are large.
+        fun single(other: GridRow<T>?) = other is GridRow.Single<T> || other is GridRow.Pair<T>
+        return RowCorners(null, cardCorners(single(rows.getOrNull(index + 1)), single(rows.getOrNull(index - 1)), left = false, right = false))
+    }
     if (row !is GridRow.Pair<T>) return RowCorners(null, CardCorners.All)
     val above = rows.getOrNull(index + 1)
     val below = rows.getOrNull(index - 1)
     fun occupied(other: GridRow<T>?, rightColumn: Boolean) =
-        other is GridRow.Pair<T> && (rightColumn || other.left != null)
+        other is GridRow.Single<T> || (other is GridRow.Pair<T> && (rightColumn || other.left != null))
     val hasLeft = row.left != null
     return RowCorners(
         left = if (hasLeft) {

@@ -47,9 +47,13 @@ fun <T : Any> BottomUpGrid(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
     fullSpan: (T) -> Boolean = { false },
+    singleColumn: Boolean = false,
+    spanLoneItem: Boolean = false,
     itemContent: @Composable (item: T, iconOnRight: Boolean, corners: CardCorners) -> Unit,
 ) {
-    val rows = remember(items, fullSpan) { bottomUpRows(items, fullSpan) }
+    val rows = remember(items, fullSpan, singleColumn, spanLoneItem) {
+        if (singleColumn) items.map { if (fullSpan(it)) GridRow.Full(it) else GridRow.Single(it) } else bottomUpRows(items, fullSpan, spanLoneItem)
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
@@ -73,6 +77,7 @@ fun <T : Any> BottomUpGrid(
             val corners = gridCorners(rows, index)
             when (val row = rows[index]) {
                 is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, CardCorners.All) }
+                is GridRow.Single<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, corners.right) }
                 is GridRow.Pair<T> -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CardSpacing),
@@ -98,6 +103,12 @@ internal sealed interface GridRow<out T> {
         override fun key(itemKey: (T) -> Any): Any = itemKey(item)
     }
 
+    /** The only card of its row, full width (single column mode). */
+    data class Single<T>(val item: T) : GridRow<T> {
+        override val type get() = "single"
+        override fun key(itemKey: (T) -> Any): Any = itemKey(item)
+    }
+
     data class Pair<T>(val right: T, val left: T?) : GridRow<T> {
         override val type get() = "pair"
         override fun key(itemKey: (T) -> Any): Any = itemKey(right)
@@ -106,14 +117,16 @@ internal sealed interface GridRow<out T> {
 
 /**
  * Groups [items] into rows for the bottom-up layout: items 1 and 2 share the first row (1 right, 2
- * left), 3 and 4 the next, and so on. A leftover odd item gets a row of its own, on the right.
+ * left), 3 and 4 the next, and so on. A leftover odd item gets a row of its own, on the right; with
+ * [spanLoneItem] it takes the whole row instead (a [GridRow.Single]), also before a full-width item.
  */
-internal fun <T : Any> bottomUpRows(items: List<T>, fullSpan: (T) -> Boolean): List<GridRow<T>> {
+internal fun <T : Any> bottomUpRows(items: List<T>, fullSpan: (T) -> Boolean, spanLoneItem: Boolean = false): List<GridRow<T>> {
+    fun lone(item: T): GridRow<T> = if (spanLoneItem) GridRow.Single(item) else GridRow.Pair(item, null)
     val rows = ArrayList<GridRow<T>>(items.size / 2 + 2)
     var pending: T? = null
     for (item in items) {
         if (fullSpan(item)) {
-            pending?.let { rows += GridRow.Pair(it, null) }
+            pending?.let { rows += lone(it) }
             pending = null
             rows += GridRow.Full(item)
         } else {
@@ -126,6 +139,6 @@ internal fun <T : Any> bottomUpRows(items: List<T>, fullSpan: (T) -> Boolean): L
             }
         }
     }
-    pending?.let { rows += GridRow.Pair(it, null) }
+    pending?.let { rows += lone(it) }
     return rows
 }

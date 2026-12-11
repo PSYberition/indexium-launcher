@@ -3,6 +3,8 @@ package com.psyberition.indexium
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -10,6 +12,8 @@ import android.view.WindowInsetsController
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -28,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +42,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowCompat
 import com.psyberition.indexium.data.IconPacks
+import com.psyberition.indexium.data.Wallpapers
+import kotlinx.coroutines.launch
+import com.psyberition.indexium.ui.WallpaperTargetDialog
 import com.psyberition.indexium.data.SurfaceStyle
 import com.psyberition.indexium.data.SearchButtonTap
 import com.psyberition.indexium.data.searchButtonTap
@@ -137,6 +145,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Locks the launcher to portrait, or lets the system decide when [forcePortrait] is off. */
+    private fun applyOrientation(forcePortrait: Boolean) {
+        requestedOrientation = if (forcePortrait) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         keepSystemBarIconsLight()
@@ -221,6 +238,7 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         keepSystemBarIconsLight()
+        applyOrientation(viewModel.forcePortrait.value)
 
         setContent {
             IndexiumTheme {
@@ -231,11 +249,10 @@ class MainActivity : ComponentActivity() {
                 var page by rememberSaveable { mutableStateOf(Page.Home) }
                 val iconStyle by viewModel.iconStyle.collectAsState()
                 val iconEpoch by viewModel.iconEpoch.collectAsState()
-                val iconPack by viewModel.iconPack.collectAsState()
                 val compactSearchBar by viewModel.compactSearchBar.collectAsState()
+                val forcePortrait by viewModel.forcePortrait.collectAsState()
+                LaunchedEffect(forcePortrait) { applyOrientation(forcePortrait) }
                 val barHeight = searchBarHeight(iconStyle.large, compactSearchBar)
-                val context = LocalContext.current
-                val iconPackName = remember(iconPack) { iconPack?.let { IconPacks.label(context, it) } }
                 val appInfo = remember {
                     val info = packageManager.getPackageInfo(packageName, 0)
                     AppInfo(
@@ -303,6 +320,7 @@ class MainActivity : ComponentActivity() {
                             onSetDefault = ::openDefaultLauncherSettings,
                             onToggleContacts = ::toggleContacts,
                             onToggleShortcuts = ::toggleShortcuts,
+                            onLeaveForSystemScreen = { skipNextHomeReset = true },
                             compactSearchBar = compactSearchBar,
                             barHeight = barHeight,
                             surfaceStyle = surfaceStyle,
@@ -312,7 +330,6 @@ class MainActivity : ComponentActivity() {
                         BackHandler { page = Page.Settings }
                         CreditsPage(
                             app = appInfo,
-                            iconPackName = iconPackName,
                             onBack = { page = Page.Settings },
                         )
                     }
@@ -339,6 +356,7 @@ private fun SettingsScreen(
     onSetDefault: () -> Unit,
     onToggleContacts: () -> Unit,
     onToggleShortcuts: () -> Unit,
+    onLeaveForSystemScreen: () -> Unit,
     compactSearchBar: Boolean,
     barHeight: Dp,
     surfaceStyle: SurfaceStyle,
@@ -360,13 +378,24 @@ private fun SettingsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val gridState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // The photo picked for the wallpaper, waiting for the Home / Lock / Both choice.
+    var pickedWallpaper by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            pickedWallpaper = uri
+            dialog = SettingsDialog.WallpaperTarget
+        }
+    }
     val packs = rememberIconPacks(resumeTick) { viewModel.installedIconPacks() }
 
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
+    val forcePortrait by viewModel.forcePortrait.collectAsState()
+    val singleColumn by viewModel.singleColumn.collectAsState()
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
+            forcePortrait, singleColumn, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -430,6 +459,24 @@ private fun SettingsScreen(
             onToggle = { app, on -> viewModel.setSearchAppEnabled(app.packageName, on) },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.WallpaperTarget -> WallpaperTargetDialog(
+            onSelect = { target ->
+                val uri = pickedWallpaper
+                dialog = null
+                pickedWallpaper = null
+                if (uri != null) {
+                    scope.launch {
+                        val result = Wallpapers.set(context, uri, target)
+                        val message = if (result.isSuccess) "Wallpaper set" else "Couldn't set the wallpaper"
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onDismiss = {
+                dialog = null
+                pickedWallpaper = null
+            },
+        )
         null -> Unit
     }
 
@@ -450,6 +497,24 @@ private fun SettingsScreen(
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)
                 SettingId.CompactSearchBar -> viewModel.setCompactSearchBar(!compactSearchBar)
+                SettingId.ForcePortrait -> viewModel.setForcePortrait(!forcePortrait)
+                SettingId.SingleColumn -> viewModel.setSingleColumn(!singleColumn)
+                SettingId.ChangeWallpaper -> {
+                    onLeaveForSystemScreen()
+                    try {
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Change wallpaper"))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "No wallpaper picker found", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                SettingId.PickWallpaper -> {
+                    onLeaveForSystemScreen()
+                    try {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "No photo picker found", Toast.LENGTH_SHORT).show()
+                    }
+                }
                 SettingId.ExcludeFavorites -> viewModel.setExcludeFavorites(!excludeFavorites)
                 SettingId.ResetHistory -> dialog = SettingsDialog.ResetHistory
                 SettingId.Contacts -> onToggleContacts()
