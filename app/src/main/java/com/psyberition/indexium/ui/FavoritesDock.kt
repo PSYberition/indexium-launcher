@@ -139,7 +139,8 @@ internal fun IconDockRow(
                 .padding(horizontal = sidePadding),
             horizontalArrangement = when {
                 overflow -> Arrangement.spacedBy(spreadGap)
-                count == 1 -> Arrangement.Center
+                // A lone icon leans to the preferred side instead of sitting in the middle.
+                count == 1 -> if (LocalHandedness.current == Handedness.Right) Arrangement.End else Arrangement.Start
                 else -> Arrangement.SpaceBetween
             },
         ) {

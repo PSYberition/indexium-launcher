@@ -2,7 +2,7 @@ package com.psyberition.indexium
 
 import com.psyberition.indexium.ui.CardCorners
 import com.psyberition.indexium.ui.GridRow
-import com.psyberition.indexium.ui.bottomUpRows
+import com.psyberition.indexium.ui.gridRows
 import com.psyberition.indexium.ui.cardCorners
 import com.psyberition.indexium.ui.gridCorners
 import com.psyberition.indexium.ui.rowCorners
@@ -16,7 +16,7 @@ class CardCornersTest {
         CardCorners(tl, tr, bl, br)
 
     private fun corners(count: Int, fullSpan: (String) -> Boolean = { false }, names: List<String> = (1..count).map { it.toString() }) =
-        bottomUpRows(names, fullSpan).let { rows -> rows.indices.map { gridCorners(rows, it) } }
+        gridRows(names, fullSpan).let { rows -> rows.indices.map { gridCorners(rows, it) } }
 
     @Test fun aLoneCardHasAllLargeCorners() {
         assertEquals(CardCorners.All, cardCorners(above = false, below = false, left = false, right = false))
@@ -37,13 +37,13 @@ class CardCornersTest {
     }
 
     @Test fun loneCardInTheTopRowHasBothTopCornersLarge() {
-        // 3 cards: top row holds only item 3, in the right column.
+        // 3 cards: top row holds only item 3, which spans the full width.
         val rows = corners(3)
         assertEquals(big(tl = true, tr = true), rows[1].right)
         // Item 1 (bottom-right) has a card above and to its left: only its bottom-right is large.
         assertEquals(big(br = true), rows[0].right)
-        // Item 2 (bottom-left) has nothing above it: its top-left is large too.
-        assertEquals(big(tl = true, bl = true), rows[0].left)
+        // Item 2 (bottom-left) has the full-width card above it: only its bottom-left is large.
+        assertEquals(big(bl = true), rows[0].left)
     }
 
     @Test fun singleRowIsTwoCards() {

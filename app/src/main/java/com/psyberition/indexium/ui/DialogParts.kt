@@ -97,7 +97,7 @@ internal fun DialogTitle(text: String, modifier: Modifier = Modifier, alignEnd: 
     Text(
         text = text,
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-        textAlign = if (alignEnd) TextAlign.End else null,
+        textAlign = if (alignEnd) LocalHandedness.current.textAlign else null,
         color = LocalSurface.current.content,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
         maxLines = 2,
@@ -124,25 +124,39 @@ internal fun ActionRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            Modifier.weight(1f),
-            color = LocalSurface.current.content,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.End,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(16.dp))
-        if (leading != null) {
-            leading()
-        } else if (iconRes != null) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(LocalSurface.current.content),
-                modifier = Modifier.size(24.dp),
+        val handedness = LocalHandedness.current
+        val label: @Composable () -> Unit = {
+            Text(
+                text,
+                Modifier.weight(1f),
+                color = LocalSurface.current.content,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = handedness.textAlign,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+        val icon: @Composable () -> Unit = {
+            if (leading != null) {
+                leading()
+            } else if (iconRes != null) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(LocalSurface.current.content),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        // Right-handed: label then icon, both on the right. Left-handed: mirrored.
+        if (handedness == Handedness.Right) {
+            label()
+            Spacer(Modifier.width(16.dp))
+            icon()
+        } else {
+            icon()
+            Spacer(Modifier.width(16.dp))
+            label()
         }
     }
 }

@@ -236,7 +236,7 @@ fun CustomLinkDialog(
         }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
         ) {
             PillButton("Cancel", onDismiss)
             PillButton("Save", { onSave(label.trim(), url.trim(), openWith) }, primary = true, enabled = valid)

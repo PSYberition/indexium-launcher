@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.dp
  * Items for which [fullSpan] is true take a whole row (headers). They end the row being filled, so
  * a lone item before one sits in the right column.
  *
+ * A card left alone in its row (the top row of this bottom-up list, or a card just before a header)
+ * always takes the whole row; see [gridRows]. [singleColumn] puts every card on its own full-width row.
+ *
  * [itemContent] gets whether the item is in the right column, so cards can mirror: the outer-icon
  * rule is that left-column cards put the icon on the left and right-column cards on the right.
  * It also gets the [CardCorners] of its card, worked out from its neighbours (see [gridCorners]):
@@ -48,12 +51,12 @@ fun <T : Any> BottomUpGrid(
     state: LazyListState = rememberLazyListState(),
     fullSpan: (T) -> Boolean = { false },
     singleColumn: Boolean = false,
-    spanLoneItem: Boolean = false,
     itemContent: @Composable (item: T, iconOnRight: Boolean, corners: CardCorners) -> Unit,
 ) {
-    val rows = remember(items, fullSpan, singleColumn, spanLoneItem) {
-        if (singleColumn) items.map { if (fullSpan(it)) GridRow.Full(it) else GridRow.Single(it) } else bottomUpRows(items, fullSpan, spanLoneItem)
-    }
+    val rows = remember(items, fullSpan, singleColumn) { gridRows(items, fullSpan, singleColumn) }
+    // Full-width cards (single column, lone cards) follow the handedness; paired cards keep the
+    // outer-icon rule.
+    val fullWidthIconOnRight = LocalHandedness.current.fullWidthIconOnRight
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
@@ -77,7 +80,7 @@ fun <T : Any> BottomUpGrid(
             val corners = gridCorners(rows, index)
             when (val row = rows[index]) {
                 is GridRow.Full<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, CardCorners.All) }
-                is GridRow.Single<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, false, corners.right) }
+                is GridRow.Single<T> -> Box(Modifier.fillMaxWidth()) { itemContent(row.item, fullWidthIconOnRight, corners.right) }
                 is GridRow.Pair<T> -> Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CardSpacing),
@@ -103,7 +106,7 @@ internal sealed interface GridRow<out T> {
         override fun key(itemKey: (T) -> Any): Any = itemKey(item)
     }
 
-    /** The only card of its row, full width (single column mode). */
+    /** The only card of its row, full width (single column mode, or a lone card in two-column mode). */
     data class Single<T>(val item: T) : GridRow<T> {
         override val type get() = "single"
         override fun key(itemKey: (T) -> Any): Any = itemKey(item)
@@ -116,19 +119,30 @@ internal sealed interface GridRow<out T> {
 }
 
 /**
- * Groups [items] into rows for the bottom-up layout: items 1 and 2 share the first row (1 right, 2
- * left), 3 and 4 the next, and so on. A leftover odd item gets a row of its own, on the right; with
- * [spanLoneItem] it takes the whole row instead (a [GridRow.Single]), also before a full-width item.
+ * The one row-chunking helper for the card grids, shared by every list that uses [BottomUpGrid]
+ * (history, search results, the app drawer and settings), and usable for a top-down list too.
+ *
+ * Items are paired in order: items 1 and 2 share a row (1 right, 2 left), 3 and 4 the next, and so
+ * on. A card left alone in its row takes the whole row (a [GridRow.Single]): the leftover last item,
+ * which is the top row of a bottom-up list and the last row of a top-down one, and a card just
+ * before a full-width item ([fullSpan], e.g. a section header).
+ *
+ * With [singleColumn] every card gets its own full-width row; full-width items stay as they are.
  */
-internal fun <T : Any> bottomUpRows(items: List<T>, fullSpan: (T) -> Boolean, spanLoneItem: Boolean = false): List<GridRow<T>> {
-    fun lone(item: T): GridRow<T> = if (spanLoneItem) GridRow.Single(item) else GridRow.Pair(item, null)
+internal fun <T : Any> gridRows(
+    items: List<T>,
+    fullSpan: (T) -> Boolean = { false },
+    singleColumn: Boolean = false,
+): List<GridRow<T>> {
     val rows = ArrayList<GridRow<T>>(items.size / 2 + 2)
     var pending: T? = null
     for (item in items) {
         if (fullSpan(item)) {
-            pending?.let { rows += lone(it) }
+            pending?.let { rows += GridRow.Single(it) }
             pending = null
             rows += GridRow.Full(item)
+        } else if (singleColumn) {
+            rows += GridRow.Single(item)
         } else {
             val first = pending
             if (first == null) {
@@ -139,6 +153,13 @@ internal fun <T : Any> bottomUpRows(items: List<T>, fullSpan: (T) -> Boolean, sp
             }
         }
     }
-    pending?.let { rows += lone(it) }
+    pending?.let { rows += GridRow.Single(it) }
     return rows
 }
+
+/**
+ * The rows as they appear on screen from top to bottom, for either fill direction: a bottom-up
+ * list shows the last row of [gridRows] at the top, a top-down list shows the rows in order.
+ */
+internal fun <T : Any> visualRowsTopToBottom(rows: List<GridRow<T>>, bottomUp: Boolean): List<GridRow<T>> =
+    if (bottomUp) rows.asReversed() else rows

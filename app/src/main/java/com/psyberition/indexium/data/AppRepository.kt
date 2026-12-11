@@ -89,13 +89,22 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_FORCE_PORTRAIT, on).apply()
     }
 
-    /** "Single column": off by default, shows the app drawer as one column instead of the two-column grid. */
+    /** "Single column": off by default, shows every card list as one column instead of the two-column grid. */
     private val _singleColumn = MutableStateFlow(prefs.getBoolean(PREF_SINGLE_COLUMN, false))
     val singleColumn: StateFlow<Boolean> = _singleColumn.asStateFlow()
 
     fun setSingleColumn(on: Boolean) {
         _singleColumn.value = on
         prefs.edit().putBoolean(PREF_SINGLE_COLUMN, on).apply()
+    }
+
+    /** "Left-handed": off by default, so the layout leans right; on mirrors it to the left. */
+    private val _leftHanded = MutableStateFlow(prefs.getBoolean(PREF_LEFT_HANDED, false))
+    val leftHanded: StateFlow<Boolean> = _leftHanded.asStateFlow()
+
+    fun setLeftHanded(on: Boolean) {
+        _leftHanded.value = on
+        prefs.edit().putBoolean(PREF_LEFT_HANDED, on).apply()
     }
 
     /** "Exclude favorites": on by default, so dock favorites are hidden from the History page. */
@@ -539,6 +548,7 @@ class AppRepository(
         const val PREF_COMPACT_SEARCH_BAR = "compact_search_bar"
         const val PREF_FORCE_PORTRAIT = "force_portrait"
         const val PREF_SINGLE_COLUMN = "single_column"
+        const val PREF_LEFT_HANDED = "left_handed"
         const val PREF_EXCLUDE_FAVORITES = "exclude_favorites"
         const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"

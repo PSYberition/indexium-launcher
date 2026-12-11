@@ -74,6 +74,7 @@ object SettingId {
     const val SearchApps = "search_apps"
     const val ForcePortrait = "force_portrait"
     const val SingleColumn = "single_column"
+    const val LeftHanded = "left_handed"
     const val ChangeWallpaper = "change_wallpaper"
     const val PickWallpaper = "pick_wallpaper"
     const val About = "about"
@@ -100,6 +101,7 @@ fun buildSettingEntries(
     compactSearchBar: Boolean = false,
     forcePortrait: Boolean = true,
     singleColumn: Boolean = false,
+    leftHanded: Boolean = false,
     excludeFavorites: Boolean = true,
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
     defaultSearchLabel: String = "Google",
@@ -131,9 +133,15 @@ fun buildSettingEntries(
     ),
     SettingEntry(
         SettingId.SingleColumn, "Single column", SettingKind.Toggle,
-        subtitle = "App drawer as one list",
+        subtitle = "One card per row, everywhere",
         keywords = "apps drawer list grid columns layout",
         checked = singleColumn,
+    ),
+    SettingEntry(
+        SettingId.LeftHanded, "Left-handed", SettingKind.Toggle,
+        subtitle = "Mirror the layout to the left",
+        keywords = "left handed right handed hand mirror alignment side layout",
+        checked = leftHanded,
     ),
     SettingEntry("header_general", "General", SettingKind.Header),
     SettingEntry(
@@ -253,6 +261,7 @@ fun SettingsList(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     state: LazyListState = rememberLazyListState(),
+    singleColumn: Boolean = false,
 ) {
     BottomUpGrid(
         items = entries,
@@ -261,6 +270,7 @@ fun SettingsList(
         contentPadding = contentPadding,
         state = state,
         fullSpan = FullSpan,
+        singleColumn = singleColumn,
     ) { entry, iconOnRight, corners ->
         when {
             entry.kind == SettingKind.Header -> SectionHeader(entry.title)
@@ -277,7 +287,7 @@ private fun SectionHeader(title: String) {
             .fillMaxWidth()
             .padding(horizontal = CardInnerHorizontalPadding)
             .padding(top = 10.dp, bottom = 2.dp),
-        textAlign = TextAlign.End,
+        textAlign = LocalHandedness.current.textAlign,
         color = CardTextColor,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,

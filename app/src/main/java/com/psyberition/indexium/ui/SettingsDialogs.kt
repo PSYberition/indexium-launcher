@@ -254,7 +254,7 @@ fun ResetHistoryDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         )
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
         ) {
             PillButton("Cancel", onDismiss)
             PillButton("Reset", onConfirm, primary = true)

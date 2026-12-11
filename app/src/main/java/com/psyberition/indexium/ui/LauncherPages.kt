@@ -52,6 +52,7 @@ fun HistoryScreen(
 ) {
     val directory by viewModel.directory.collectAsState()
     val history by viewModel.history.collectAsState()
+    val singleColumn by viewModel.singleColumn.collectAsState()
     val contactsOn by viewModel.contactsEnabled.collectAsState()
     val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
     val gridState = rememberLazyListState()
@@ -151,6 +152,7 @@ fun HistoryScreen(
                 state = gridState,
                 modifier = frost,
                 contentPadding = padding,
+                singleColumn = singleColumn,
             )
             if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
         }
@@ -258,7 +260,6 @@ fun AppDrawerScreen(
             modifier = frost,
             contentPadding = padding,
             singleColumn = singleColumn,
-            spanLoneItem = true,
         )
     }
 }

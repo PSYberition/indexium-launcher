@@ -68,6 +68,8 @@ import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
 import com.psyberition.indexium.ui.IndexiumTheme
 import com.psyberition.indexium.ui.LocalSurface
+import com.psyberition.indexium.ui.LocalHandedness
+import com.psyberition.indexium.ui.Handedness
 import com.psyberition.indexium.ui.palette
 import com.psyberition.indexium.ui.SurfaceStyleDialog
 import com.psyberition.indexium.ui.HomeItem
@@ -243,7 +245,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             IndexiumTheme {
                 val surfaceStyle by viewModel.surfaceStyle.collectAsState()
-                CompositionLocalProvider(LocalSurface provides surfaceStyle.palette) {
+                val leftHanded by viewModel.leftHanded.collectAsState()
+                CompositionLocalProvider(
+                    LocalSurface provides surfaceStyle.palette,
+                    LocalHandedness provides if (leftHanded) Handedness.Left else Handedness.Right,
+                ) {
                 val focusManager = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 var page by rememberSaveable { mutableStateOf(Page.Home) }
@@ -392,10 +398,11 @@ private fun SettingsScreen(
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
     val forcePortrait by viewModel.forcePortrait.collectAsState()
     val singleColumn by viewModel.singleColumn.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
+    val leftHanded by viewModel.leftHanded.collectAsState()
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            forcePortrait, singleColumn, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
+            forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -499,6 +506,7 @@ private fun SettingsScreen(
                 SettingId.CompactSearchBar -> viewModel.setCompactSearchBar(!compactSearchBar)
                 SettingId.ForcePortrait -> viewModel.setForcePortrait(!forcePortrait)
                 SettingId.SingleColumn -> viewModel.setSingleColumn(!singleColumn)
+                SettingId.LeftHanded -> viewModel.setLeftHanded(!leftHanded)
                 SettingId.ChangeWallpaper -> {
                     onLeaveForSystemScreen()
                     try {
@@ -550,6 +558,7 @@ private fun SettingsScreen(
             state = gridState,
             modifier = frost,
             contentPadding = padding,
+            singleColumn = singleColumn,
         )
     }
 }

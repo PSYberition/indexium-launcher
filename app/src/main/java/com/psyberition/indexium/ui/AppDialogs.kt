@@ -67,7 +67,7 @@ fun RenameAppDialog(app: AppEntry, onSave: (String) -> Unit, onDismiss: () -> Un
         }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
         ) {
             if (renamed) PillButton("Reset to original", { onSave(app.originalLabel) })
             PillButton("Save", { onSave(name) }, primary = true, enabled = name.isNotBlank())
@@ -139,7 +139,7 @@ fun EditTagsDialog(
         }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = if (LocalHandedness.current == Handedness.Right) Arrangement.End else Arrangement.Start,
         ) {
             PillButton("Done", { add(typed); onDismiss() }, primary = true)
         }
