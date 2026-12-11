@@ -9,7 +9,15 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.psyberition.indexium.data.AppEntry
+import com.psyberition.indexium.data.ActionOption
+import com.psyberition.indexium.data.ActionShortcut
 import com.psyberition.indexium.data.AppRepository
+import com.psyberition.indexium.data.ContactAction
+import com.psyberition.indexium.data.ContactActionOptions
+import com.psyberition.indexium.data.LauncherDefaultApps
+import com.psyberition.indexium.data.LauncherDefaultsStore
+import com.psyberition.indexium.data.ShortcutFolding
+import kotlinx.coroutines.withContext
 import com.psyberition.indexium.data.ContactDetails
 import com.psyberition.indexium.data.ContactEntry
 import com.psyberition.indexium.data.Favorites
@@ -163,6 +171,12 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val historyMax: StateFlow<Int?> = repository.historyMax
     fun setHistoryMax(max: Int?) = repository.setHistoryMax(max)
 
+    private val _historyFit = MutableStateFlow<Int?>(null)
+
+    /** How many History entries fit the screen right now (what Max history's Default means); null until the home page has measured it. */
+    val historyFit: StateFlow<Int?> = _historyFit.asStateFlow()
+    fun reportHistoryFit(fit: Int) { _historyFit.value = fit }
+
     val excludeFavorites: StateFlow<Boolean> = repository.excludeFavorites
     fun setExcludeFavorites(on: Boolean) = repository.setExcludeFavorites(on)
 
@@ -282,11 +296,14 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun launchContactAction(contact: ContactEntry, intent: Intent): Boolean =
         startActivity(intent).also { if (it) recordLaunch(contact.key) }
 
-    fun openAppInfo(entry: AppEntry) = repository.openAppInfo(entry)
+    /** Opens the system App info screen; coming back keeps the current page and scroll position. */
+    fun openAppInfo(entry: AppEntry) {
+        if (repository.openAppInfo(entry)) returningFromSystemScreen = true else toast("Couldn't open App info")
+    }
 
     /** The system App info screen of [packageName] (search apps bar menu). */
     fun openPackageInfo(packageName: String) {
-        if (!repository.openPackageInfo(packageName)) toast("Couldn't open App info")
+        if (repository.openPackageInfo(packageName)) returningFromSystemScreen = true else toast("Couldn't open App info")
     }
 
     /** False for system apps that can't be removed (and for Indexium itself). */
@@ -296,19 +313,19 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun uninstall(entry: AppEntry) {
         if (repository.uninstall(entry)) {
             pendingUninstallRefresh = true
-            returningFromUninstall = true
+            returningFromSystemScreen = true
         } else {
             toast("Couldn't start the uninstall")
         }
     }
 
     /**
-     * True once after [uninstall] opened the system uninstall prompt, so the resume that follows
-     * (confirmed or canceled) keeps the current page and scroll position instead of going home.
+     * True once after a menu action sent the user to a system screen (the uninstall prompt, App info),
+     * so the resume that follows keeps the current page and scroll position instead of going home.
      */
-    fun consumeReturningFromUninstall(): Boolean = returningFromUninstall.also { returningFromUninstall = false }
+    fun consumeReturningFromSystemScreen(): Boolean = returningFromSystemScreen.also { returningFromSystemScreen = false }
 
-    private var returningFromUninstall = false
+    private var returningFromSystemScreen = false
 
     private var pendingUninstallRefresh = false
 
@@ -316,6 +333,91 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
      * Opens whatever [key] stands for (a linked app, shortcut, contact or custom link), from the card
      * of [contactKey]. The history records the contact, not the linked item.
      */
+    // ---- Call and Message defaults ----
+
+    private val launcherDefaultsStore = LauncherDefaultsStore(application)
+
+    /** The apps chosen with "Always" for the contact card's Call and Message buttons. */
+    val launcherDefaults: StateFlow<LauncherDefaultApps> = launcherDefaultsStore.defaults
+
+    /** Saves [packageName] as the default app for [action], or clears it (null) so the chooser shows again. */
+    fun setLauncherDefault(action: ContactAction, packageName: String?) =
+        launcherDefaultsStore.set(action, packageName?.takeIf { it.isNotBlank() })
+
+    private fun systemIntent(action: ContactAction): Intent = when (action) {
+        ContactAction.Call -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "0", null))
+        ContactAction.Message -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", "0", null))
+    }
+
+    /** The app Android itself uses for [action]: the default dialer or SMS app. */
+    fun systemOption(action: ContactAction): ActionOption {
+        val app = getApplication<Application>()
+        val pm = app.packageManager
+        val handlers = runCatching {
+            pm.queryIntentActivities(systemIntent(action), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrDefault(emptyList())
+        val packages = handlers.map { it.activityInfo.packageName }.filter { it != "android" }.distinct()
+        val preferred = runCatching {
+            when (action) {
+                ContactAction.Call -> app.getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage
+                ContactAction.Message -> android.provider.Telephony.Sms.getDefaultSmsPackage(app)
+            }
+        }.getOrNull()
+        val pkg = preferred?.takeIf { it in packages } ?: packages.firstOrNull().orEmpty()
+        val label = handlers.firstOrNull { it.activityInfo.packageName == pkg }?.loadLabel(pm)?.toString()
+            ?: if (action == ContactAction.Call) "Phone" else "Messages"
+        return ActionOption(pkg, label)
+    }
+
+    /**
+     * The ways to [action] [contact]: the system app, plus the contact's linked calling or messaging
+     * shortcuts, one per app.
+     */
+    fun contactActionOptions(action: ContactAction, dir: Directory, contact: ContactEntry): List<ActionOption> {
+        val shortcuts = dir.links.childrenOf(contact.key).mapNotNull(dir::shortcut)
+            .filter { ShortcutFolding.classify(it.label, it.packageName, it.categories) == action }
+            .map { ActionShortcut(it.key, it.label, it.packageName, it.appLabel) }
+        return ContactActionOptions.build(systemOption(action), shortcuts)
+    }
+
+    /** Opens the shortcut [shortcutKey] for [contact] (a chosen Call or Message app) and records the contact in the history. */
+    fun launchContactShortcut(contact: ContactEntry, shortcutKey: String): Boolean {
+        val shortcut = directory.value.shortcut(shortcutKey) ?: return false
+        val ok = search.startShortcut(shortcut)
+        if (ok) recordLaunch(contact.key) else toast("Couldn't open ${shortcut.label}")
+        return ok
+    }
+
+    /** Apps that can be picked as the default for [action] in Settings: the system app and the chat apps seen in shortcuts. */
+    suspend fun launcherDefaultChoices(action: ContactAction): List<ActionOption> = withContext(Dispatchers.IO) {
+        val system = systemOption(action)
+        val fromShortcuts = directory.value.shortcuts
+            .filter { ShortcutFolding.classify(it.label, it.packageName, it.categories) == action }
+            .map { ActionOption(it.packageName, it.appLabel) }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+        val saved = launcherDefaults.value.packageFor(action)
+        val extra = if (saved != null) listOf(ActionOption(saved, packageLabel(saved))) else emptyList()
+        (listOf(system) + fromShortcuts + extra).filter { it.packageName.isNotBlank() }.distinctBy { it.packageName }
+    }
+
+    /** The name of the app [packageName], or the package itself when it can't be read. */
+    fun packageLabel(packageName: String): String = runCatching {
+        val pm = getApplication<Application>().packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    }.getOrDefault(packageName)
+
+    fun cachedPackageIcon(packageName: String): RenderedIcon? = repository.cachedIconByKey("pkg:$packageName")
+
+    /** The launcher icon of [packageName], for the chooser and the defaults page. */
+    suspend fun loadPackageIcon(packageName: String): RenderedIcon? =
+        repository.loadPlain("pkg:$packageName") { size ->
+            val pm = getApplication<Application>().packageManager
+            (repository.packageIconDrawable(packageName, android.os.Process.myUserHandle())
+                ?: runCatching { pm.getApplicationIcon(packageName) }.getOrNull())
+                ?.toBitmap(size, size)
+        }
+
     fun openLinked(key: String, contactKey: String) {
         openLinkedItem(key)
         recordLaunch(contactKey)

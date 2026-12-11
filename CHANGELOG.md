@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.5
+
+- New: the Call and Message buttons on a contact card work like Android's. If the person has
+  more than one way to be called or messaged (for example Messages and WhatsApp), a sheet lets you
+  pick an app with **Just once** or **Always**. Always becomes the default for every contact. With
+  only one way, the button just works as before.
+- New: calling and messaging shortcuts that apps publish for a person (a WhatsApp or Signal chat, a
+  "Call Jane" shortcut) are now folded into that person's contact card automatically when the name
+  clearly matches, so they no longer clutter History and search. Unlink one and it stays unlinked.
+  Needs Contacts and App shortcuts turned on.
+- New: **Launcher defaults** in Settings, just below System, shows the default app for Call and
+  Message. Change it or clear it so Indexium asks again. Factory reset clears it too.
+- **Max history** is now a number you type (1 to 100), with a **Default** button that goes back to
+  what fits your screen. Settings shows how many that is.
+- The basics tutorial has a new "Search more" card that suggests turning on Contacts and App
+  shortcuts, with buttons to do it right there.
+- Fixed: App info from the app drawer's menu (and from the search apps bar) no longer sends you back
+  to the home screen. You return to the drawer where you were.
+
 ## 0.9.4
 
 - New: a short basics tutorial on first launch. Five quick cards explain searching, the app

@@ -37,6 +37,28 @@ class SettingsLayoutTest {
         assertEquals("Reload app", entries().first { it.id == SettingId.Reload }.title)
     }
 
+    @Test fun launcherDefaultsSitJustBelowSystem() {
+        val ids = entries().map { it.id }
+        val system = ids.indexOf("header_system")
+        // On screen, top to bottom: System rows, then the Launcher defaults header, Call, Message.
+        val before = ids.subList(0, system + 1).takeLast(1)
+        assertEquals(listOf("header_system"), before)
+        val i = ids.indexOf(SettingId.DefaultMessage)
+        assertEquals(listOf(SettingId.DefaultMessage, SettingId.DefaultCall, "header_launcher_defaults"), ids.subList(i, i + 3))
+        assertEquals(i + 3, ids.indexOf(SettingId.About))
+        assertTrue(filterSettings(entries(), "launcher defaults").any { it.id == SettingId.DefaultCall })
+        assertEquals("Ask when there's a choice", entries().first { it.id == SettingId.DefaultCall }.subtitle)
+    }
+
+    @Test fun maxHistoryShowsTheFitAmountUntilANumberIsSet() {
+        fun subtitle(max: Int?, fit: Int?) =
+            buildSettingEntries(true, "System icons", IconStyle(), app, historyMax = max, historyFit = fit)
+                .first { it.id == SettingId.HistoryMax }.subtitle
+        assertEquals("Fit to screen (12)", subtitle(null, 12))
+        assertEquals("Fit to screen", subtitle(null, null))
+        assertEquals("30", subtitle(30, 12))
+    }
+
     @Test fun settingsSearchFindsTheSystemRows() {
         val all = entries()
         assertTrue(filterSettings(all, "factory reset").any { it.id == SettingId.FactoryReset })

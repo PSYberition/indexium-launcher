@@ -17,8 +17,13 @@ object History {
     /** The history keeps this many entries; older ones fall off the end. */
     const val MAX_ENTRIES = 100
 
-    /** The fixed choices of the "Max history" setting, besides fitting the screen. */
-    val LIMIT_CHOICES = listOf(10, 20, 30, 50, 100)
+    /**
+     * What a typed "Max history" means: a whole number from 1 up to [MAX_ENTRIES] (the most the
+     * history stores), or null when the text isn't one.
+     */
+    fun parseLimit(text: String): Int? =
+        text.trim().takeIf { it.isNotEmpty() && it.length <= 4 && it.all(Char::isDigit) }
+            ?.toInt()?.takeIf { it in 1..MAX_ENTRIES }
 
     /**
      * How many cards of [cardDp] (with [spacingDp] between them) fit in [availableDp] of height, in [columns]

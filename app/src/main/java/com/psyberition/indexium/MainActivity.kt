@@ -61,6 +61,10 @@ import com.psyberition.indexium.ui.AppListViewModel
 import com.psyberition.indexium.ui.AppDrawerScreen
 import com.psyberition.indexium.ui.BottomBar
 import com.psyberition.indexium.ui.HistoryMaxDialog
+import com.psyberition.indexium.ui.LauncherDefaultDialog
+import com.psyberition.indexium.ui.ASK_LABEL
+import com.psyberition.indexium.data.ContactAction
+import com.psyberition.indexium.data.ActionOption
 import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
@@ -158,6 +162,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The tutorial's shortcuts button: switches the setting on, and asks for the home role the shortcuts need. */
+    private fun turnOnShortcutsFromTutorial() {
+        if (!viewModel.shortcutsEnabled.value) viewModel.setShortcutsEnabled(true)
+        if (!isDefaultLauncher()) openDefaultLauncherSettings()
+    }
+
     /** Locks the launcher to portrait, or lets the system decide when [forcePortrait] is off. */
     private fun applyOrientation(forcePortrait: Boolean) {
         requestedOrientation = if (forcePortrait) {
@@ -174,9 +184,9 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshSingleColumnDefault()
         updater.onResume()
         resumeTick.intValue++
-        // Coming back from the uninstall prompt is not "coming home": stay on the current page.
-        val fromUninstall = viewModel.consumeReturningFromUninstall()
-        if (skipNextHomeReset || fromUninstall) skipNextHomeReset = false else homeResetCount.intValue++
+        // Coming back from the uninstall prompt or App info is not "coming home": stay on the current page.
+        val fromSystemScreen = viewModel.consumeReturningFromSystemScreen()
+        if (skipNextHomeReset || fromSystemScreen) skipNextHomeReset = false else homeResetCount.intValue++
     }
 
     private fun isDefaultLauncher(): Boolean {
@@ -362,8 +372,21 @@ class MainActivity : ComponentActivity() {
                 updater.Prompt()
                 val tutorial by viewModel.tutorial.collectAsState()
                 LaunchedEffect(Unit) { viewModel.showTutorialIfUnseen(com.psyberition.indexium.data.TutorialStore.BASICS) }
+                val contactsOn by viewModel.contactsEnabled.collectAsState()
+                val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
                 tutorial?.let { id ->
-                    com.psyberition.indexium.ui.TutorialOverlay(id = id, onFinish = viewModel::finishTutorial)
+                    com.psyberition.indexium.ui.TutorialOverlay(
+                        id = id,
+                        onFinish = viewModel::finishTutorial,
+                        contactsOn = contactsOn,
+                        shortcutsOn = shortcutsOn,
+                        onTurnOn = { action ->
+                            when (action) {
+                                com.psyberition.indexium.ui.TutorialAction.Contacts -> if (!contactsOn) toggleContacts()
+                                com.psyberition.indexium.ui.TutorialAction.Shortcuts -> turnOnShortcutsFromTutorial()
+                            }
+                        },
+                    )
                 }
                 }
                 }
@@ -425,13 +448,19 @@ private fun SettingsScreen(
 
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
     val historyMax by viewModel.historyMax.collectAsState()
+    val historyFit by viewModel.historyFit.collectAsState()
+    val launcherDefaults by viewModel.launcherDefaults.collectAsState()
+    val callDefaultLabel = remember(launcherDefaults.call) { launcherDefaults.call?.let(viewModel::packageLabel) ?: ASK_LABEL }
+    val messageDefaultLabel = remember(launcherDefaults.message) { launcherDefaults.message?.let(viewModel::packageLabel) ?: ASK_LABEL }
+    var defaultChoices by remember { mutableStateOf<List<ActionOption>?>(null) }
     val forcePortrait by viewModel.forcePortrait.collectAsState()
     val singleColumn by viewModel.singleColumn.collectAsState()
     val leftHanded by viewModel.leftHanded.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows) {
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, historyFit, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows, callDefaultLabel, messageDefaultLabel) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
             forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows,
+            historyFit, callDefaultLabel, messageDefaultLabel,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -455,13 +484,32 @@ private fun SettingsScreen(
             onDismiss = { dialog = null },
         )
         SettingsDialog.HistoryMax -> HistoryMaxDialog(
-            selected = historyMax,
-            onSelect = {
+            current = historyMax,
+            fit = historyFit,
+            onSave = {
                 viewModel.setHistoryMax(it)
                 dialog = null
             },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.DefaultCall, SettingsDialog.DefaultMessage -> {
+            val action = if (dialog == SettingsDialog.DefaultCall) ContactAction.Call else ContactAction.Message
+            LaunchedEffect(action) {
+                defaultChoices = null
+                defaultChoices = viewModel.launcherDefaultChoices(action)
+            }
+            LauncherDefaultDialog(
+                action = action,
+                selected = launcherDefaults.packageFor(action),
+                choices = defaultChoices,
+                vm = viewModel,
+                onSelect = {
+                    viewModel.setLauncherDefault(action, it)
+                    dialog = null
+                },
+                onDismiss = { dialog = null },
+            )
+        }
         SettingsDialog.IconShape -> IconShapeDialog(
             selected = style.shape,
             onSelect = {
@@ -545,6 +593,8 @@ private fun SettingsScreen(
                 SettingId.IconPack -> dialog = SettingsDialog.IconPack
                 SettingId.IconShape -> dialog = SettingsDialog.IconShape
                 SettingId.HistoryMax -> dialog = SettingsDialog.HistoryMax
+                SettingId.DefaultCall -> dialog = SettingsDialog.DefaultCall
+                SettingId.DefaultMessage -> dialog = SettingsDialog.DefaultMessage
                 SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
                 SettingId.DefaultSearch -> dialog = SettingsDialog.DefaultSearch
                 SettingId.SearchApps -> dialog = SettingsDialog.SearchApps

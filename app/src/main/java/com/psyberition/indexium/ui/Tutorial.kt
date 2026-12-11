@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.data.TutorialStore
 
-/** One step of a tutorial: a short title and one or two sentences. */
-data class TutorialStep(val title: String, val body: String)
+/** A button a tutorial step can offer to do something right there, using the normal Settings flow. */
+enum class TutorialAction { Contacts, Shortcuts }
+
+/** One step of a tutorial: a short title and one or two sentences, and optionally buttons that turn something on. */
+data class TutorialStep(val title: String, val body: String, val actions: List<TutorialAction> = emptyList())
 
 /** The steps of the tutorial [id]; empty for an unknown id. */
 fun tutorialSteps(id: String): List<TutorialStep> = when (id) {
@@ -65,6 +69,13 @@ private val BasicsSteps = listOf(
         "Choose Add to favorites in an app's menu. Your favorites appear in a row above the search bar.",
     ),
     TutorialStep(
+        "Search more",
+        "Search can also find your contacts and the shortcuts inside your apps, like chats. " +
+            "Contacts asks to read your contacts, and App shortcuts needs Indexium to be your default launcher. " +
+            "You can change both later in Settings.",
+        actions = listOf(TutorialAction.Contacts, TutorialAction.Shortcuts),
+    ),
+    TutorialStep(
         "Settings",
         "Long-press the round button beside the search bar to open Settings, where you can change how Indexium looks and works.",
     ),
@@ -75,8 +86,15 @@ private val BasicsSteps = listOf(
  * and the last step's Done finishes. Skip, Done and Back all call [onFinish], which marks it seen.
  * The card follows the handedness, the surface style and large fonts (it scrolls when needed).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TutorialOverlay(id: String, onFinish: () -> Unit) {
+fun TutorialOverlay(
+    id: String,
+    onFinish: () -> Unit,
+    contactsOn: Boolean = false,
+    shortcutsOn: Boolean = false,
+    onTurnOn: (TutorialAction) -> Unit = {},
+) {
     val steps = remember(id) { tutorialSteps(id) }
     if (steps.isEmpty()) {
         onFinish()
@@ -140,6 +158,25 @@ fun TutorialOverlay(id: String, onFinish: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = handedness.textAlign,
                 )
+                if (step.actions.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, handedness.horizontalAlignment),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (action in step.actions) {
+                            val on = if (action == TutorialAction.Contacts) contactsOn else shortcutsOn
+                            val name = if (action == TutorialAction.Contacts) "contacts" else "app shortcuts"
+                            PillButton(
+                                if (on) "Search $name: on" else "Turn on $name",
+                                onClick = { onTurnOn(action) },
+                                enabled = !on,
+                                iconRes = if (on) com.psyberition.indexium.R.drawable.ic_check else null,
+                            )
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

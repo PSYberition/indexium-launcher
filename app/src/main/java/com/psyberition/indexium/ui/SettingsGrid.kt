@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.sp
 import com.psyberition.indexium.R
 import com.psyberition.indexium.data.IconStyle
 
+/** The Launcher defaults value when no app is saved: the card asks whenever there is a choice. */
+const val ASK_LABEL = "Ask when there's a choice"
+
 enum class SettingKind { Header, Action, Toggle, Choice, About }
 
 /**
@@ -79,6 +82,8 @@ object SettingId {
     const val ColoredCards = "colored_cards"
     const val ExcludeFavorites = "exclude_favorites"
     const val HistoryMax = "history_max"
+    const val DefaultCall = "default_call"
+    const val DefaultMessage = "default_message"
     const val SurfaceStyle = "surface_style"
     const val DefaultSearch = "default_search"
     const val SearchApps = "search_apps"
@@ -120,6 +125,9 @@ fun buildSettingEntries(
     defaultSearchLabel: String = "Google",
     searchAppsSummary: String = "",
     updateRows: List<SettingEntry> = emptyList(),
+    historyFit: Int? = null,
+    callDefaultLabel: String = ASK_LABEL,
+    messageDefaultLabel: String = ASK_LABEL,
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.CompactSearchBar, "Compact search bar", SettingKind.Toggle,
@@ -179,8 +187,8 @@ fun buildSettingEntries(
     ),
     SettingEntry(
         SettingId.HistoryMax, "Max history", SettingKind.Choice,
-        subtitle = historyMax?.toString() ?: "Fit to screen",
-        description = "Scrolls only when more than fits",
+        subtitle = historyMax?.toString() ?: historyFit?.let { "Fit to screen ($it)" } ?: "Fit to screen",
+        description = "Type a number from 1 to 100, or tap Default for what fits your screen. Scrolls only when more than fits",
         keywords = "history maximum max entries recent limit count scroll length",
     ),
     SettingEntry("header_history", "History", SettingKind.Header),
@@ -240,6 +248,22 @@ fun buildSettingEntries(
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
 ) + updateRows + listOf(
+    // Launcher defaults sit just below System. Rows are listed bottom-up: header, Call, Message on screen.
+    SettingEntry(
+        SettingId.DefaultMessage, "Message", SettingKind.Choice,
+        subtitle = messageDefaultLabel,
+        description = "The app a contact card's Message button opens without asking",
+        keywords = "launcher defaults message sms text chat default app always whatsapp signal messages",
+        iconRes = R.drawable.ic_sms,
+    ),
+    SettingEntry(
+        SettingId.DefaultCall, "Call", SettingKind.Choice,
+        subtitle = callDefaultLabel,
+        description = "The app a contact card's Call button opens without asking",
+        keywords = "launcher defaults call phone dialer default app always whatsapp signal",
+        iconRes = R.drawable.ic_call,
+    ),
+    SettingEntry("header_launcher_defaults", "Launcher defaults", SettingKind.Header),
     // The System section sits where the Info/Credits entry was (the top of the bottom-up list).
     // Rows are listed bottom-up, so on screen they read: Default launcher, Reload app,
     // Factory reset, Replay tutorial, Info and Credits.

@@ -70,6 +70,10 @@ object Motion {
     val Place: FiniteAnimationSpec<IntOffset> =
         spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold)
 
+    /** A bottom sheet (the Call / Message chooser) sliding up: no overshoot. */
+    val Sheet: FiniteAnimationSpec<IntOffset> =
+        spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold)
+
     /** Cards arriving when a page opens. */
     val Enter: FiniteAnimationSpec<Float> = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)
 

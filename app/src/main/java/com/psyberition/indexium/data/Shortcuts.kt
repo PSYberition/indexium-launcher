@@ -17,6 +17,8 @@ class ShortcutEntry(
     val label: String,
     val appLabel: String,
     internal val info: ShortcutInfo,
+    /** Platform categories of the shortcut (a chat app's conversation shortcuts carry one). */
+    val categories: Set<String> = emptySet(),
 ) {
     val key: String = ItemKeys.SHORTCUT + packageName + "/" + shortcutId + "#" + user.hashCode()
 }
@@ -63,6 +65,7 @@ class ShortcutsSource(context: Context) {
                 if (label.isEmpty()) continue
                 val entry = ShortcutEntry(
                     info.id, pkg, user, label, labels[pkg to user.hashCode()] ?: pkg, info,
+                    info.categories.orEmpty().toSet(),
                 )
                 if (seen.add(entry.key)) out += entry
             }

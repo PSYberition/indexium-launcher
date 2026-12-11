@@ -38,6 +38,11 @@ data class LinkState(
     val photoChoice: Map<String, String> = emptyMap(),
     /** custom link id -> link. */
     val custom: Map<String, CustomLink> = emptyMap(),
+    /**
+     * Shortcut keys that automatic linking must leave alone: the ones it linked itself and the ones
+     * the user unlinked, so an unlink sticks.
+     */
+    val autoSkip: Set<String> = emptySet(),
 ) {
     fun childrenOf(primary: String): List<String> = links[primary].orEmpty()
 
@@ -77,14 +82,27 @@ data class LinkState(
         val next = LinkedHashMap(links)
         val kept = childrenOf(primary).filterNot { it == child }
         if (kept.isEmpty()) next.remove(primary) else next[primary] = kept
-        return copy(links = next, photoChoice = photoChoice.cleaned(next)).dropUnusedCustom()
+        return copy(links = next, photoChoice = photoChoice.cleaned(next), autoSkip = autoSkip.withShortcuts(listOf(child)))
+            .dropUnusedCustom()
     }
+
+    /**
+     * Links each shortcut of [pairs] (contact key to shortcut key) the way automatic linking does,
+     * and remembers it in [autoSkip] so it is never linked again after an unlink.
+     */
+    fun withAutoLinks(pairs: List<Pair<String, String>>): LinkState =
+        pairs.fold(this) { state, (contact, shortcut) -> state.link(contact, shortcut) }
+            .let { it.copy(autoSkip = it.autoSkip + pairs.map { p -> p.second }) }
 
     /** Detaches everything linked under [primary]. */
     fun unlinkAll(primary: String): LinkState {
         val next = LinkedHashMap(links)
         next.remove(primary)
-        return copy(links = next, photoChoice = photoChoice.cleaned(next)).dropUnusedCustom()
+        return copy(
+            links = next,
+            photoChoice = photoChoice.cleaned(next),
+            autoSkip = autoSkip.withShortcuts(childrenOf(primary)),
+        ).dropUnusedCustom()
     }
 
     /** Picks which child's icon [primary] shows ([child] null = the contact's own photo). */
@@ -94,6 +112,8 @@ data class LinkState(
         else this
 
     fun withCustom(link: CustomLink): LinkState = copy(custom = custom + (link.id to link))
+
+    private fun Set<String>.withShortcuts(keys: List<String>): Set<String> = this + keys.filter(ItemKeys::isShortcut)
 
     private fun Map<String, String>.cleaned(links: Map<String, List<String>>): Map<String, String> =
         filter { (primary, child) -> child in links[primary].orEmpty() }

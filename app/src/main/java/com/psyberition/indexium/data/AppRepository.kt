@@ -565,9 +565,8 @@ class AppRepository(
         launcherApps.getActivityList(packageName, user).firstOrNull()?.getBadgedIcon(densityDpi)
     }.getOrNull()
 
-    fun openAppInfo(entry: AppEntry) {
-        runCatching { launcherApps.startAppDetailsActivity(entry.componentName, entry.user, null, null) }
-    }
+    fun openAppInfo(entry: AppEntry): Boolean =
+        runCatching { launcherApps.startAppDetailsActivity(entry.componentName, entry.user, null, null) }.isSuccess
 
     /** Opens the system App info screen of [packageName]. */
     fun openPackageInfo(packageName: String): Boolean = runCatching {

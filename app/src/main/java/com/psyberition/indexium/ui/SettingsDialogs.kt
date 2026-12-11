@@ -24,7 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +51,7 @@ import com.psyberition.indexium.data.WallpaperTarget
 import com.psyberition.indexium.data.iconShapePath
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, HistoryMax, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget }
+enum class SettingsDialog { IconPack, HistoryMax, DefaultCall, DefaultMessage, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 private val DialogOptionIconSize = 32.dp
@@ -79,23 +83,85 @@ fun IconPackDialog(
     }
 }
 
-/** Picks how many entries History shows: what fits the screen (scrolls never), or a fixed maximum. */
+/**
+ * Sets how many entries History shows: a number from 1 to 100 typed in a field, or Default, which goes
+ * back to what fits the screen ([fit], when known). History scrolls only when the number is more than fits.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun HistoryMaxDialog(
-    selected: Int?,
-    onSelect: (Int?) -> Unit,
+    current: Int?,
+    fit: Int?,
+    onSave: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    SettingsDialogFrame(title = "Max history", onDismiss = onDismiss) {
-        DialogOptionRow("Fit to screen", selected == null, { onSelect(null) }) {
+    var text by rememberSaveable { mutableStateOf((current ?: fit)?.toString().orEmpty()) }
+    val parsed = History.parseLimit(text)
+    val invalid = text.isNotEmpty() && parsed == null
+    LauncherDialog(onDismiss) {
+        DialogTitle("Max history")
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            DialogTextField(
+                value = text,
+                onValueChange = { if (it.length <= 3 && it.all(Char::isDigit)) text = it },
+                hint = "Number of entries",
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                onDone = { parsed?.let(onSave) },
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = when {
+                    invalid -> "Enter a number from 1 to ${History.MAX_ENTRIES}."
+                    fit != null -> "Default: $fit, which is what fits on your screen. History scrolls only if the number is higher."
+                    else -> "Default: as many as fit on your screen. History scrolls only if the number is higher."
+                },
+                color = if (invalid) androidx.compose.ui.graphics.Color(0xFFE57373) else LocalSurface.current.contentMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PillButton("Default", { onSave(null) })
+            PillButton("Cancel", onDismiss)
+            PillButton("Save", { parsed?.let(onSave) }, primary = true, enabled = parsed != null)
+        }
+    }
+}
+
+/**
+ * Picks the app a contact card's Call or Message button uses without asking: one of [choices], or
+ * "Ask when there's a choice", which clears the default. Choosing applies it and closes the dialog.
+ */
+@Composable
+fun LauncherDefaultDialog(
+    action: com.psyberition.indexium.data.ContactAction,
+    selected: String?,
+    choices: List<com.psyberition.indexium.data.ActionOption>?,
+    vm: AppListViewModel,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val title = if (action == com.psyberition.indexium.data.ContactAction.Call) "Default for Call" else "Default for Message"
+    SettingsDialogFrame(title = title, onDismiss = onDismiss) {
+        DialogOptionRow("Ask when there's a choice", selected == null, { onSelect(null) }) {
             Spacer(Modifier.size(DialogOptionIconSize))
         }
-        for (count in History.LIMIT_CHOICES) {
-            DialogOptionRow("$count entries", selected == count, { onSelect(count) }) {
-                Spacer(Modifier.size(DialogOptionIconSize))
+        when {
+            choices == null -> DialogNote("Looking for apps…")
+            else -> for (choice in choices) {
+                DialogOptionRow(choice.label, choice.packageName == selected, { onSelect(choice.packageName) }) {
+                    PackageIcon(choice.packageName, vm, DialogOptionIconSize)
+                }
             }
         }
-        DialogNote("History scrolls only when the maximum is more than fits on the screen.")
+        DialogNote(
+            "Used by every contact's ${if (action == com.psyberition.indexium.data.ContactAction.Call) "Call" else "Message"} button. " +
+                "A contact without that app still gets the chooser, or the usual phone or SMS app.",
+        )
     }
 }
 
@@ -292,7 +358,7 @@ fun FactoryResetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         DialogTitle("Factory reset?")
         Text(
             text = "This erases all customization and data: settings, history, favorites, tags, " +
-                "renames, links and search apps. Indexium restarts as if it was just installed. " +
+                "renames, links, launcher defaults and search apps. Indexium restarts as if it was just installed. " +
                 "This can't be undone.",
             modifier = Modifier.padding(horizontal = 24.dp),
             color = LocalSurface.current.contentMuted,

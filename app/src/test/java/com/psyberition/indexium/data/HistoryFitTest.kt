@@ -2,6 +2,7 @@ package com.psyberition.indexium.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,7 +36,16 @@ class HistoryFitTest {
         assertTrue(History.scrolls(limit = 30, fit = 12))
     }
 
-    @Test fun choicesFitTheStoredHistory() {
-        assertTrue(History.LIMIT_CHOICES.all { it <= History.MAX_ENTRIES })
+    @Test fun typedMaximumMustBeAWholeNumberUpToTheStoredCap() {
+        assertEquals(1, History.parseLimit("1"))
+        assertEquals(42, History.parseLimit(" 42 "))
+        assertEquals(100, History.parseLimit("100"))
+        assertNull(History.parseLimit(""))
+        assertNull(History.parseLimit("0"))
+        assertNull(History.parseLimit("101"))
+        assertNull(History.parseLimit("-5"))
+        assertNull(History.parseLimit("12.5"))
+        assertNull(History.parseLimit("abc"))
+        assertNull(History.parseLimit("99999999999"))
     }
 }

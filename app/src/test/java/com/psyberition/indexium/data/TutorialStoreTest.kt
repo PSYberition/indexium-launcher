@@ -52,7 +52,7 @@ class TutorialStoreTest {
 
     @Test fun basicsTourIsShortAndCoversTheEssentials() {
         val steps = tutorialSteps(TutorialStore.BASICS)
-        assertTrue(steps.size in 3..5)
+        assertTrue(steps.size in 3..6)
         assertTrue(steps.all { it.title.isNotBlank() && it.body.isNotBlank() })
         assertTrue(tutorialSteps("unknown").isEmpty())
     }

@@ -118,6 +118,7 @@ fun HistoryScreen(
             spacingDp = CardSpacing.value,
             columns = if (singleColumn) 1 else 2,
         )
+        LaunchedEffect(fit) { viewModel.reportHistoryFit(fit) }
         val limit = History.limit(historyMax, fit)
         val historyItems = remember(history.items, limit) { history.items.take(limit) }
         val items = if (searching) searchResults else historyItems

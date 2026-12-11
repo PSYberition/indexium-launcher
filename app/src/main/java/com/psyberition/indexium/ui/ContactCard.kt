@@ -49,6 +49,10 @@ import com.psyberition.indexium.R
 import com.psyberition.indexium.data.ContactDetails
 import com.psyberition.indexium.data.ContactEntry
 import com.psyberition.indexium.data.ContactPhone
+import com.psyberition.indexium.data.ActionOption
+import com.psyberition.indexium.data.ActionStep
+import com.psyberition.indexium.data.ContactAction
+import com.psyberition.indexium.data.ContactActionOptions
 
 /**
  * The mini contact card: a big picture and name, a call and a message button per number, the
@@ -108,6 +112,46 @@ fun ContactCardDialog(
         }
     }
 
+    /**
+     * Runs [option] for [action]: a shortcut of an app, the direct-call flow, or the SMS app. Returns
+     * true when the card can close now.
+     */
+    fun perform(option: ActionOption, action: ContactAction, number: String): Boolean = when {
+        option.shortcutKey != null -> vm.launchContactShortcut(contact, option.shortcutKey)
+        action == ContactAction.Call -> call(number)
+        else -> vm.launchContactAction(contact, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
+    }
+
+    // The Call/Message chooser waiting for an answer, when the contact has more than one way to do it
+    // and no saved default applies.
+    var pendingChoice by remember(contact.key) { mutableStateOf<PendingChoice?>(null) }
+
+    /** A tap on Call or Message: one option launches at once, a saved default launches, otherwise ask. */
+    fun start(action: ContactAction, number: String): Boolean {
+        val options = vm.contactActionOptions(action, dir, contact)
+        return when (val step = ContactActionOptions.decide(options, vm.launcherDefaults.value.packageFor(action))) {
+            is ActionStep.Launch -> perform(step.option, action, number)
+            is ActionStep.Choose -> {
+                pendingChoice = PendingChoice(action, number, step.options)
+                false
+            }
+        }
+    }
+
+    pendingChoice?.let { pending ->
+        ActionChooserSheet(
+            title = if (pending.action == ContactAction.Call) "Call with" else "Message with",
+            options = pending.options,
+            vm = vm,
+            onChoose = { option, always ->
+                pendingChoice = null
+                if (always) vm.setLauncherDefault(pending.action, option.packageName)
+                if (perform(option, pending.action, pending.number)) onDismiss()
+            },
+            onDismiss = { pendingChoice = null },
+        )
+    }
+
     LauncherDialog(onDismiss) {
         Column(
             Modifier
@@ -146,11 +190,11 @@ fun ContactCardDialog(
                     subtitle = phone.label,
                     actions = {
                         RoundIconButton(R.drawable.ic_call, "Call ${phone.number}", {
-                            if (call(phone.number)) onDismiss()
+                            if (start(ContactAction.Call, phone.number)) onDismiss()
                         })
                         Spacer(Modifier.width(8.dp))
                         RoundIconButton(R.drawable.ic_sms, "Message ${phone.number}", {
-                            if (vm.launchContactAction(contact, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone.number, null)))) onDismiss()
+                            if (start(ContactAction.Message, phone.number)) onDismiss()
                         })
                     },
                 )
@@ -201,6 +245,9 @@ fun ContactCardDialog(
         }
     }
 }
+
+/** A Call or Message tap that needs the user to pick an app. */
+private data class PendingChoice(val action: ContactAction, val number: String, val options: List<ActionOption>)
 
 @Composable
 private fun BigPicture(contact: ContactEntry, choice: String?, vm: AppListViewModel) {

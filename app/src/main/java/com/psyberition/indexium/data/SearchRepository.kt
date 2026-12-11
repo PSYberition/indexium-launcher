@@ -142,7 +142,10 @@ class SearchRepository(
         contactsJob = scope.launch {
             if (delayMs > 0) delay(delayMs)
             val loaded = withContext(Dispatchers.IO) { contactsSource.loadAll() }
-            if (_contactsEnabled.value) _contacts.value = loaded
+            if (_contactsEnabled.value) {
+                _contacts.value = loaded
+                autoFoldShortcuts()
+            }
         }
     }
 
@@ -155,7 +158,10 @@ class SearchRepository(
             _shortcutsAccess.value = loaded != null
             lastShortcutLoad = System.currentTimeMillis()
             // Without access keep what we had (empty at first) rather than flashing to nothing.
-            if (loaded != null) _shortcuts.value = loaded
+            if (loaded != null) {
+                _shortcuts.value = loaded
+                autoFoldShortcuts()
+            }
         }
     }
 
@@ -184,6 +190,24 @@ class SearchRepository(
     fun unlinkAll(primary: String) = updateLinks { it.unlinkAll(primary) }
     fun setPhotoChoice(primary: String, child: String?) = updateLinks { it.withPhotoChoice(primary, child) }
 
+    /**
+     * Links calling and messaging shortcuts to the contact they are named after (see [ShortcutFolding]).
+     * Runs whenever the contacts or the shortcuts were just re-read.
+     */
+    private fun autoFoldShortcuts() {
+        val contacts = _contacts.value
+        val shortcuts = _shortcuts.value
+        if (contacts.isEmpty() || shortcuts.isEmpty()) return
+        updateLinks { links ->
+            val pairs = ShortcutFolding.plan(
+                shortcuts.map { FoldShortcut(it.key, it.label, it.packageName, it.categories) },
+                contacts.map { FoldContact(it.key, it.name) },
+                links,
+            )
+            if (pairs.isEmpty()) links else links.withAutoLinks(pairs)
+        }
+    }
+
     /** Saves a custom link and links it under [primary]. */
     fun addCustomLink(primary: String, label: String, url: String, openWithPackage: String?) {
         val link = CustomLink(java.util.UUID.randomUUID().toString().take(8), label.trim(), url.trim(), openWithPackage)
@@ -211,6 +235,7 @@ class SearchRepository(
             val root = JSONObject()
             root.put("links", JSONObject().also { o -> state.links.forEach { (p, kids) -> o.put(p, JSONArray(kids)) } })
             root.put("photo", JSONObject(state.photoChoice as Map<*, *>))
+            root.put("noAuto", JSONArray(state.autoSkip.toList()))
             root.put("custom", JSONArray().also { a ->
                 state.custom.values.forEach {
                     a.put(JSONObject().put("id", it.id).put("label", it.label).put("url", it.url).put("pkg", it.openWithPackage ?: ""))
@@ -237,7 +262,9 @@ class SearchRepository(
                     )
                 }
             }
-            return LinkState(links, photo, custom)
+            val noAuto = HashSet<String>()
+            root.optJSONArray("noAuto")?.let { a -> for (i in 0 until a.length()) noAuto += a.getString(i) }
+            return LinkState(links, photo, custom, noAuto)
         }
     }
 }
