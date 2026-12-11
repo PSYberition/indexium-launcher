@@ -1,6 +1,12 @@
 package com.psyberition.indexium.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -25,7 +31,36 @@ val SurfaceStyle.palette: SurfacePalette
         SurfaceStyle.Transparent -> DarkSurfaces.copy(fill = Color.Transparent, border = Color.White.copy(alpha = 0.35f))
         SurfaceStyle.Light -> LightSurfaces.copy(fill = Color.White.copy(alpha = 0.55f), contentShadow = LightShadow)
         SurfaceStyle.Flashbang -> LightSurfaces.copy(fill = Color.White)
+        // For you is dynamic; see [rememberSurfacePalette]. Outside composition it falls back to Dark.
+        SurfaceStyle.ForYou -> DarkSurfaces
     }
+
+/**
+ * The palette for [style]. "For you" reads the Material You dynamic scheme from the device
+ * wallpaper, dark or light following the system dark mode, using the surface container tone for
+ * fills and primary for accents. Other styles use their fixed [palette].
+ */
+@Composable
+fun rememberSurfacePalette(style: SurfaceStyle): SurfacePalette {
+    if (style != SurfaceStyle.ForYou || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return if (style == SurfaceStyle.ForYou) SurfaceStyle.Default.palette else style.palette
+    }
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return SurfacePalette(
+        fill = scheme.surfaceContainer,
+        border = null,
+        content = scheme.onSurface,
+        contentMuted = scheme.onSurfaceVariant,
+        contentShadow = null,
+        control = scheme.surfaceContainerHighest,
+        selected = scheme.secondaryContainer,
+        primaryFill = scheme.primary,
+        primaryContent = scheme.onPrimary,
+        light = !dark,
+    )
+}
 
 /** Colours to draw on a surface, derived from the chosen [SurfaceStyle]. */
 @Immutable

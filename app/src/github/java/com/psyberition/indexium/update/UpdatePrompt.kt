@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,12 +32,7 @@ private val PromptMuted = Color(0xFF9DABCB)
 @Composable
 fun UpdatePrompt(updater: GithubUpdater) {
     val state by updater.state.collectAsState()
-    val release = when (val s = state) {
-        is UpdateState.Available -> s.release
-        is UpdateState.Downloading -> s.release
-        is UpdateState.Installing -> s.release
-        else -> return
-    }
+    val release = (state as? UpdateState.Available)?.release ?: return
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
         Column(
             Modifier
@@ -49,39 +43,28 @@ fun UpdatePrompt(updater: GithubUpdater) {
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val title = when (state) {
-                is UpdateState.Downloading -> "Downloading ${release.version}…"
-                is UpdateState.Installing -> "Installing ${release.version}…"
-                else -> "Update available: ${release.version}"
+            Text("Update available: ${release.version}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            val notes = UpdateLogic.shortNotes(release.notes)
+            if (notes.isNotEmpty()) {
+                Text(notes, color = PromptMuted, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
-            Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            when (val s = state) {
-                is UpdateState.Available -> {
-                    val notes = UpdateLogic.shortNotes(release.notes)
-                    if (notes.isNotEmpty()) {
-                        Text(notes, color = PromptMuted, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Later",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { updater.dismiss() }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                        )
-                        Text(
-                            "Update",
-                            color = Color(0xFF16161A),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
-                                .clickable { updater.startUpdate() }
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-                is UpdateState.Downloading -> LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
-                else -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Later",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { updater.dismiss() }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+                Text(
+                    "Download",
+                    color = Color(0xFF16161A),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
+                        .clickable { updater.openDownload() }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                )
             }
         }
     }

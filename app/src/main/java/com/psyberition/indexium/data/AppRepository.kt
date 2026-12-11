@@ -1,6 +1,7 @@
 package com.psyberition.indexium.data
 
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
@@ -91,7 +92,8 @@ class AppRepository(
 
     /**
      * "Single column": shows every card list as one column instead of the two-column grid. Until the
-     * user flips it, the default follows the screen size (on below 400dp smallest width). The key is
+     * user flips it, the default follows the screen size and font size (on when smallest width / font scale
+     * is below 400). The key is
      * only written by [setSingleColumn], so a missing key means never set.
      */
     private var singleColumnChoice: Boolean? = SingleColumn.storedChoice(
@@ -102,7 +104,9 @@ class AppRepository(
     val singleColumn: StateFlow<Boolean> = _singleColumn.asStateFlow()
 
     private fun resolveSingleColumn(): Boolean =
-        SingleColumn.resolve(singleColumnChoice, appContext.resources.configuration.smallestScreenWidthDp)
+        appContext.resources.configuration.let {
+            SingleColumn.resolve(singleColumnChoice, it.smallestScreenWidthDp, it.fontScale)
+        }
 
     fun setSingleColumn(on: Boolean) {
         singleColumnChoice = on
@@ -111,8 +115,8 @@ class AppRepository(
     }
 
     /**
-     * Re-applies the screen-size default after a configuration change (for example the system
-     * display size). Does nothing once the user has chosen.
+     * Re-applies the screen-size and font-size default after a configuration change (for example the system
+     * display or font size). Does nothing once the user has chosen.
      */
     fun refreshSingleColumnDefault() {
         if (singleColumnChoice == null) _singleColumn.value = resolveSingleColumn()
@@ -152,8 +156,8 @@ class AppRepository(
         return exclude
     }
 
-    /** The look of the search pill, Settings cards and dialogs. */
-    private val _surfaceStyle = MutableStateFlow(SurfaceStyle.fromName(prefs.getString(PREF_SURFACE_STYLE, null)))
+    /** The look of the search pill, Settings cards and dialogs. Until the user picks one, For you on Android 12+ and Dark below. */
+    private val _surfaceStyle = MutableStateFlow(SurfaceStyle.resolve(prefs.getString(PREF_SURFACE_STYLE, null), Build.VERSION.SDK_INT))
     val surfaceStyle: StateFlow<SurfaceStyle> = _surfaceStyle.asStateFlow()
 
     fun setSurfaceStyle(style: SurfaceStyle) {

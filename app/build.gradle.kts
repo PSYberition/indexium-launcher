@@ -14,8 +14,8 @@ android {
         applicationId = "com.psyberition.indexium"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.9.0"
+        versionCode = 23
+        versionName = "0.9.1"
     }
 
     // Release signing for the GitHub build. The keystore lives outside the repo; its path comes from
@@ -40,7 +40,7 @@ android {
         }
     }
 
-    // The GitHub build can update itself from GitHub Releases; the Play build has no updater code.
+    // The GitHub build checks GitHub Releases and links to the download; the Play build has no update code.
     flavorDimensions += "distribution"
     productFlavors {
         create("github") {

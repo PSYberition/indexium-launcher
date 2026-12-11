@@ -52,10 +52,12 @@ Pressing Home returns to History and clears the search.
 **Look and layout**
 - **Icon packs** (ADW, Nova, Apex and Go style packs), icon shapes (circle, square, squircle, rounded,
   teardrop, random), a force-shape option, large icons and colored cards.
-- **Surface styles**: Amoled, Dark, Transparent, Light and Flashbang, applied to the search bar, Settings
+- **Surface styles**: For you (Material You colors from your wallpaper, following system dark mode;
+  Android 12+ only, and the default there), Amoled, Dark (the default on older Android), Transparent, Light and Flashbang, applied to the search bar, Settings
   cards, dialogs and menus. Optional compact search bar.
-- **Single column** mode: one card per row everywhere, including Settings. It starts on for screens
-  narrower than 400dp and off for larger ones, until you choose. In two-column mode a card with no
+- **Single column** mode: one card per row everywhere, including Settings. It starts on when the
+  screen's smallest width divided by the font size is under 400 (so small screens, or larger text on
+  a wider screen, start with one column) and off otherwise, until you choose. In two-column mode a card with no
   neighbor stretches to full width.
 - **Left-handed** mode mirrors the layout; right-handed is the default.
 - **Force portrait** (on by default).
@@ -63,7 +65,7 @@ Pressing Home returns to History and clears the search.
   gallery and set it on Home, Lock or both.
 
 **Updates (GitHub build)**
-- The GitHub build can update itself from this repository's releases. See below.
+- The GitHub build checks this repository's releases and links to the download. See below.
 
 ## Install
 
@@ -78,27 +80,28 @@ To go back to your old launcher, change the Home app there again, then uninstall
 The GitHub build checks for a new release at most once a day while you use the launcher (turn this off
 under Settings > **Auto-check for updates**), and you can check by hand with **Check for updates** in
 Settings, which also shows the installed version. When a newer release exists, a small card appears
-with the version and release notes. **Update** downloads the APK and hands it to Android's installer;
-**Later** hides that version until a newer one appears. The first time, Android sends you to a screen
-to allow Indexium to install apps.
+with the version and release notes. **Download** opens the new APK in your browser; download it and
+install it from there, the same way as the first install. **Later** hides that version until a newer
+one appears. Indexium never downloads or installs updates itself and doesn't ask for permission to
+install apps.
 
 Updates only install over the same signing key. An APK you build yourself is signed with your own
 key, so it cannot update over a release build (uninstall first, and the other way round).
 
-A future Play Store build is built without the updater: it has no update code, no
-`REQUEST_INSTALL_PACKAGES` permission and no update screens, and Play delivers its updates.
+A future Play Store build is built without the update check: it has no update code and no update
+screens, and Play delivers its updates.
 
 ## Build from source
 
 Needs JDK 17 or newer and the Android SDK (compile SDK 37).
 
 ```
-./gradlew assembleGithubDebug      # APK with the updater: app/build/outputs/apk/github/debug/
-./gradlew assemblePlayDebug        # APK without the updater
+ app/build/outputs/apk/github/debug/
+./gradlew assemblePlayDebug        # APK without the update check
 ./gradlew testGithubDebugUnitTest  # unit tests
 ```
 
-There are two product flavors in a `distribution` dimension. `github` includes the updater
+There are two product flavors in a `distribution` dimension. `github` includes the update check
 (`app/src/github`); `play` has a no-op stub behind the `AppUpdater` interface (`app/src/play`), so
 shared code never touches updater classes. Both use the same application id.
 

@@ -1,5 +1,7 @@
 package com.psyberition.indexium.ui
 
+import android.os.Build
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -113,7 +115,7 @@ fun SurfaceStyleDialog(
     onDismiss: () -> Unit,
 ) {
     SettingsDialogFrame(title = "Surface style", onDismiss = onDismiss) {
-        for (style in SurfaceStyle.entries) {
+        for (style in SurfaceStyle.available(Build.VERSION.SDK_INT)) {
             DialogOptionRow(style.label, style == selected, { onSelect(style) }) { SurfacePreview(style) }
         }
     }
@@ -122,7 +124,7 @@ fun SurfaceStyleDialog(
 /** Small swatch of a surface style. */
 @Composable
 private fun SurfacePreview(style: SurfaceStyle) {
-    val palette = style.palette
+    val palette = rememberSurfacePalette(style)
     val shape = RoundedCornerShape(9.dp)
     Box(
         Modifier

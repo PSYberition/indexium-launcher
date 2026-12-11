@@ -50,8 +50,18 @@ class UpdateLogicTest {
         val info = UpdateLogic.parseRelease(json)
         assertNotNull(info)
         assertEquals(Version(0, 9, 1), info!!.version)
-        assertEquals(4200L, info.apkSize)
-        assertTrue(info.apkUrl.endsWith("indexium-0.9.1.apk"))
+        assertTrue(info.downloadUrl.endsWith("indexium-0.9.1.apk"))
+    }
+
+    @Test
+    fun fallsBackToTheReleasePageWithoutTheApkAsset() {
+        val page = "https://github.com/x/y/releases/tag/v0.9.1"
+        val info = UpdateLogic.parseRelease(
+            """{"tag_name":"v0.9.1","html_url":"$page","assets":[{"name":"other.apk","size":1,"browser_download_url":"https://x/a"}]}""",
+        )
+        assertEquals(page, info?.downloadUrl)
+        val noAssets = UpdateLogic.parseRelease("""{"tag_name":"v0.9.1","html_url":"$page"}""")
+        assertEquals(page, noAssets?.downloadUrl)
     }
 
     @Test

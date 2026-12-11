@@ -73,7 +73,7 @@ import com.psyberition.indexium.ui.IndexiumTheme
 import com.psyberition.indexium.ui.LocalSurface
 import com.psyberition.indexium.ui.LocalHandedness
 import com.psyberition.indexium.ui.Handedness
-import com.psyberition.indexium.ui.palette
+import com.psyberition.indexium.ui.rememberSurfacePalette
 import com.psyberition.indexium.ui.SurfaceStyleDialog
 import com.psyberition.indexium.ui.HomeItem
 import com.psyberition.indexium.ui.HomeOverlays
@@ -255,7 +255,7 @@ class MainActivity : ComponentActivity() {
                 val surfaceStyle by viewModel.surfaceStyle.collectAsState()
                 val leftHanded by viewModel.leftHanded.collectAsState()
                 CompositionLocalProvider(
-                    LocalSurface provides surfaceStyle.palette,
+                    LocalSurface provides rememberSurfacePalette(surfaceStyle),
                     LocalHandedness provides if (leftHanded) Handedness.Left else Handedness.Right,
                 ) {
                 val focusManager = LocalFocusManager.current

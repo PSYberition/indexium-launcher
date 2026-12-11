@@ -1,14 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Self-updater (GitHub flavor only): checks GitHub Releases and downloads the new APK. -->
+    <!-- Update check (GitHub flavor only): reads the latest GitHub release. It never downloads or
+         installs anything itself; Download opens the release in the browser. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Lets the updater hand the downloaded APK to the system installer. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
-    <application>
-        <receiver
-            android:name=".update.InstallResultReceiver"
-            android:exported="false" />
-    </application>
 </manifest>

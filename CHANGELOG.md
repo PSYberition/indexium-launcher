@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.1
+
+- The update check no longer downloads or installs updates. The update card's **Download** button opens
+  the new APK in your browser, and you install it from there. The permission to install apps is gone.
+- Settings rows show only their title, which can wrap to two lines. A small info button opens the
+  full description, so large font sizes no longer cut descriptions off. Rows that show a current
+  value (such as the version or the chosen icon pack) keep that line.
+- Single column now starts on when the screen width divided by the font size is under 400, so large
+  system fonts get one column too.
+- New **For you** surface style with Material You colors from your wallpaper, following system dark
+  mode. It is available on Android 12+ and the default there until you pick a style; an existing
+  choice is kept.
+
 ## 0.9.0
 
 **Self-updating**
