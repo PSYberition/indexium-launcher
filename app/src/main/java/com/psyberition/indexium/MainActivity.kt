@@ -22,6 +22,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,6 +64,8 @@ import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
 import com.psyberition.indexium.ui.CreditsPage
+import com.psyberition.indexium.update.AppUpdater
+import com.psyberition.indexium.update.Updaters
 import com.psyberition.indexium.ui.ResetHistoryDialog
 import com.psyberition.indexium.ui.IconPackDialog
 import com.psyberition.indexium.ui.IconShapeDialog
@@ -100,6 +103,9 @@ private enum class Page { Home, Drawer, Settings, Credits }
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppListViewModel by viewModels()
+
+    /** Self-updater in the GitHub build, a no-op in the Play build. */
+    private val updater by lazy { Updaters.get(this) }
 
     /** Bumped whenever the launcher comes back to the foreground or Home is pressed again. */
     private val homeResetCount = mutableIntStateOf(0)
@@ -161,6 +167,7 @@ class MainActivity : ComponentActivity() {
         keepSystemBarIconsLight()
         viewModel.refreshSources()
         viewModel.refreshSingleColumnDefault()
+        updater.onResume()
         resumeTick.intValue++
         if (skipNextHomeReset) skipNextHomeReset = false else homeResetCount.intValue++
     }
@@ -281,6 +288,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                Box {
                 AnimatedContent(
                     targetState = page,
                     transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
@@ -331,6 +339,7 @@ class MainActivity : ComponentActivity() {
                             compactSearchBar = compactSearchBar,
                             barHeight = barHeight,
                             surfaceStyle = surfaceStyle,
+                            updater = updater,
                         )
                     }
                     Page.Credits -> {
@@ -341,6 +350,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                }
+                updater.Prompt()
                 }
                 }
             }
@@ -367,8 +378,10 @@ private fun SettingsScreen(
     compactSearchBar: Boolean,
     barHeight: Dp,
     surfaceStyle: SurfaceStyle,
+    updater: AppUpdater,
 ) {
     val context = LocalContext.current
+    val updateRows = updater.settingRows()
     val style by viewModel.iconStyle.collectAsState()
     val contactsOn by viewModel.contactsEnabled.collectAsState()
     val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
@@ -400,10 +413,10 @@ private fun SettingsScreen(
     val forcePortrait by viewModel.forcePortrait.collectAsState()
     val singleColumn by viewModel.singleColumn.collectAsState()
     val leftHanded by viewModel.leftHanded.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary) {
+    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
-            forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary,
+            forcePortrait, singleColumn, leftHanded, excludeFavorites, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -529,6 +542,7 @@ private fun SettingsScreen(
                 SettingId.Contacts -> onToggleContacts()
                 SettingId.Shortcuts -> onToggleShortcuts()
                 SettingId.About -> onOpenCredits()
+                else -> updater.onSettingClick(id)
             }
         },
     )

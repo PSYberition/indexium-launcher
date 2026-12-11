@@ -106,6 +106,7 @@ fun buildSettingEntries(
     surfaceStyle: SurfaceStyle = SurfaceStyle.Default,
     defaultSearchLabel: String = "Google",
     searchAppsSummary: String = "",
+    updateRows: List<SettingEntry> = emptyList(),
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.Reload, "Reload apps", SettingKind.Action,
@@ -230,6 +231,7 @@ fun buildSettingEntries(
         iconRes = R.drawable.ic_apps,
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
+) + updateRows + listOf(
     SettingEntry(
         SettingId.About, app.name, SettingKind.About,
         subtitle = "Version ${app.versionName}",

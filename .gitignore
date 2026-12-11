@@ -22,3 +22,6 @@ captures/
 
 # OS
 .DS_Store
+
+# Keys
+keys/
