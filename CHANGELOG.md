@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.8
+
+- **Updates** moved into Settings > **System**, between Replay tutorial and Info and Credits.
+- The update prompt with the **Download** button now appears at the bottom of the screen, just
+  above the search bar and the favorites dock, instead of at the top. It stays above the keyboard,
+  and its buttons move to the left in left-handed mode.
+- The **Support / Donate** link to GitHub Sponsors is now on the Credits page.
+
 ## 0.9.7
 
 - New: **tag editor**. Settings > Search > **Tags** lists your tags (and from an app's **Edit tags**

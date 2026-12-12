@@ -2,6 +2,7 @@ package com.psyberition.indexium.update
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import com.psyberition.indexium.ui.SettingEntry
 
 /** Play flavor: updates come from the Play Store, so there is nothing to do here. */
@@ -19,5 +20,5 @@ private object NoOpUpdater : AppUpdater {
     override fun onSettingClick(id: String): Boolean = false
 
     @Composable
-    override fun Prompt() = Unit
+    override fun Prompt(bottomClearance: Dp) = Unit
 }

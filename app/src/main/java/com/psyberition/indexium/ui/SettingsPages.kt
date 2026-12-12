@@ -142,8 +142,8 @@ private fun Row2(
 
 private const val SPONSORS_URL = "https://github.com/sponsors/PSYberition"
 
-// Set to true to show the Support / Donate row on the Credits page once GitHub Sponsors is live.
-private const val SPONSORS_ENABLED = false
+// Shows the Support / Donate row on the Credits page, linking to GitHub Sponsors.
+private const val SPONSORS_ENABLED = true
 
 private val Libraries = listOf(
     "AndroidX Jetpack Compose (UI, Foundation, Material 3)" to "Apache License 2.0",

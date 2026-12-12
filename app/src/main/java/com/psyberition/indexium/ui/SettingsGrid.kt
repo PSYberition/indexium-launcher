@@ -256,7 +256,7 @@ fun buildSettingEntries(
         iconRes = R.drawable.ic_label,
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
-) + updateRows + listOf(
+) + listOf(
     // Launcher defaults sit just below System. Rows are listed bottom-up: header, Call, Message on screen.
     SettingEntry(
         SettingId.DefaultMessage, "Message", SettingKind.Choice,
@@ -275,13 +275,16 @@ fun buildSettingEntries(
     SettingEntry("header_launcher_defaults", "Launcher defaults", SettingKind.Header),
     // The System section sits where the Info/Credits entry was (the top of the bottom-up list).
     // Rows are listed bottom-up, so on screen they read: Default launcher, Reload app,
-    // Factory reset, Replay tutorial, Info and Credits.
+    // Factory reset, Replay tutorial, Updates (GitHub builds), Info and Credits.
     SettingEntry(
         SettingId.About, app.name, SettingKind.About,
         subtitle = "Version ${app.versionName}",
         keywords = "about info credits licenses version system",
         iconRes = R.drawable.ic_info,
     ),
+    // GitHub builds: the Updates rows (header, Check for updates, Auto-check) sit between
+    // Replay tutorial and Info/Credits. Empty in Play builds.
+) + updateRows + listOf(
     SettingEntry(
         SettingId.ReplayTutorial, "Replay tutorial", SettingKind.Action,
         description = "Show the basics tutorial again",

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import com.psyberition.indexium.R
@@ -104,7 +105,7 @@ class GithubUpdater(private val context: Context) : AppUpdater {
     }
 
     @Composable
-    override fun Prompt() = UpdatePrompt(this)
+    override fun Prompt(bottomClearance: Dp) = UpdatePrompt(this, bottomClearance)
 
     /** A check the user asked for: shows the prompt even for a version they dismissed earlier. */
     fun checkNow() {

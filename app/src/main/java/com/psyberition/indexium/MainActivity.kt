@@ -23,6 +23,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,6 +73,9 @@ import com.psyberition.indexium.data.ActionOption
 import com.psyberition.indexium.ui.HistoryScreen
 import com.psyberition.indexium.ui.CardIconSize
 import com.psyberition.indexium.ui.CardIconSizeLarge
+import com.psyberition.indexium.ui.cardHeight
+import com.psyberition.indexium.ui.SearchBarBottomMargin
+import com.psyberition.indexium.ui.DockGap
 import com.psyberition.indexium.ui.CreditsPage
 import com.psyberition.indexium.update.AppUpdater
 import com.psyberition.indexium.update.Updaters
@@ -385,7 +393,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
-                updater.Prompt()
+                // Keep the update prompt above the search pill, the dock spot above it and the keyboard / navigation bar.
+                val promptBottomInset = WindowInsets.ime.union(WindowInsets.navigationBars)
+                    .asPaddingValues().calculateBottomPadding()
+                val promptDockReserve = cardHeight(if (iconStyle.large) CardIconSizeLarge else CardIconSize) + DockGap
+                updater.Prompt(
+                    bottomClearance = promptBottomInset + SearchBarBottomMargin + barHeight + promptDockReserve,
+                )
                 val tutorial by viewModel.tutorial.collectAsState()
                 LaunchedEffect(Unit) { viewModel.showTutorialIfUnseen(com.psyberition.indexium.data.TutorialStore.BASICS) }
                 val contactsOn by viewModel.contactsEnabled.collectAsState()

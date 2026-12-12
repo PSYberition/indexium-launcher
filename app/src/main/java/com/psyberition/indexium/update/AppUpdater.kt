@@ -1,6 +1,8 @@
 package com.psyberition.indexium.update
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.ui.SettingEntry
 
 /**
@@ -19,7 +21,7 @@ interface AppUpdater {
     /** Handles a tap on one of [settingRows]; returns false when [id] isn't one of them. */
     fun onSettingClick(id: String): Boolean
 
-    /** Overlay shown on top of the launcher (the update prompt); draws nothing when idle. */
+    /** Overlay shown on top of the launcher (the update prompt). [bottomClearance] is the space at the bottom taken by the search pill, the dock above it and the keyboard / navigation bar, which the prompt stays above; draws nothing when idle. */
     @Composable
-    fun Prompt()
+    fun Prompt(bottomClearance: Dp = 0.dp)
 }
