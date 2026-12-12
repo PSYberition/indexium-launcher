@@ -73,6 +73,8 @@ class AppRepository(
     val iconPack: StateFlow<String?> = _iconPack.asStateFlow()
 
     /** Icon size, shape, force-shape and colored-cards options. */
+    /** Whether the user ever chose "Large icons" (or changed another icon option, which saves it too). */
+    private var largeIconsChosen = prefs.contains(PREF_ICON_LARGE)
     private val _iconStyle = MutableStateFlow(loadIconStyle())
     val iconStyle: StateFlow<IconStyle> = _iconStyle.asStateFlow()
 
@@ -124,6 +126,21 @@ class AppRepository(
      */
     fun refreshSingleColumnDefault() {
         if (singleColumnChoice == null) _singleColumn.value = resolveSingleColumn()
+    }
+
+    /**
+     * Re-applies the screen-size default for "Large icons" after a configuration change (for example
+     * unfolding a foldable). Does nothing once the user has chosen.
+     */
+    fun refreshLargeIconsDefault() {
+        if (largeIconsChosen) return
+        val current = _iconStyle.value
+        val large = LargeIconsDefault.resolve(null, appContext.resources.configuration.smallestScreenWidthDp)
+        if (large == current.large) return
+        val style = current.copy(large = large)
+        _iconStyle.value = style
+        config = RenderConfig(config.pack, style, sizePxFor(style))
+        _iconEpoch.value++
     }
 
     /** "Left-handed": off by default, so the layout leans right; on mirrors it to the left. */
@@ -328,7 +345,10 @@ class AppRepository(
         val savedShape = prefs.getString(PREF_ICON_SHAPE, null)
         val legacyFullCard = savedShape == LEGACY_FULL_CARD_SHAPE
         val style = IconStyle(
-            large = prefs.getBoolean(PREF_ICON_LARGE, false),
+            large = LargeIconsDefault.resolve(
+                if (prefs.contains(PREF_ICON_LARGE)) prefs.getBoolean(PREF_ICON_LARGE, false) else null,
+                appContext.resources.configuration.smallestScreenWidthDp,
+            ),
             shape = savedShape?.let { name -> IconShape.entries.firstOrNull { it.name == name } } ?: IconShape.System,
             force = prefs.getBoolean(PREF_ICON_FORCE, false),
             coloredCards = prefs.getBoolean(PREF_COLORED_CARDS, false) || legacyFullCard,
@@ -343,6 +363,7 @@ class AppRepository(
     }
 
     private fun updateStyle(change: (IconStyle) -> IconStyle) {
+        largeIconsChosen = true
         val style = change(_iconStyle.value)
         prefs.edit()
             .putBoolean(PREF_ICON_LARGE, style.large)

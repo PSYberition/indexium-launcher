@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +84,82 @@ fun IconPackDialog(
         }
         DialogNote("Try Pix Material Expressive")
     }
+}
+
+/**
+ * Picks favorites during the tutorial: the apps, alphabetical, each with a star showing whether it is
+ * in the favorites row. Tapping one adds or removes it right away; Done or Back returns to the tutorial.
+ */
+@Composable
+fun FavoritesPickerDialog(
+    apps: List<HomeItem>,
+    isFavorite: (HomeItem) -> Boolean,
+    onToggle: (HomeItem) -> Unit,
+    onDismiss: () -> Unit,
+    vm: AppListViewModel,
+    iconEpoch: Int,
+) {
+    val surface = LocalSurface.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .widthIn(max = 340.dp)
+                .fillMaxWidth()
+                .clip(DialogShape)
+                .surfaceFill(surface, DialogShape)
+                .padding(vertical = 12.dp),
+        ) {
+            Text(
+                text = "Choose favorites",
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                color = surface.content,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            DialogNote("Tap an app to add it to your favorites, or tap it again to remove it.")
+            LazyColumn(
+                Modifier
+                    .heightIn(max = 380.dp)
+                    .padding(horizontal = 8.dp),
+            ) {
+                items(apps, key = { it.key }) { item ->
+                    val favorite = isFavorite(item)
+                    DialogOptionRow(
+                        item.label,
+                        favorite,
+                        { onToggle(item) },
+                        trailing = {
+                            Image(
+                                painter = painterResource(if (favorite) R.drawable.ic_star else R.drawable.ic_star_border),
+                                contentDescription = if (favorite) "Favorite" else null,
+                                colorFilter = ColorFilter.tint(if (favorite) surface.content else surface.contentMuted),
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                    ) {
+                        PickerAppIcon(item.iconKey, vm, iconEpoch)
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
+            ) {
+                PillButton("Done", onDismiss, primary = true)
+            }
+        }
+    }
+}
+
+/** An app's icon in the favorites picker, following icon pack and style changes. */
+@Composable
+private fun PickerAppIcon(iconKey: String, vm: AppListViewModel, iconEpoch: Int) {
+    val icon by produceState(vm.cachedIcon(iconKey), iconKey, iconEpoch) {
+        value = vm.cachedIcon(iconKey) ?: vm.loadIcon(iconKey)
+    }
+    val shown = icon
+    if (shown != null) Image(shown.image, contentDescription = null, modifier = Modifier.size(DialogOptionIconSize))
+    else Spacer(Modifier.size(DialogOptionIconSize))
 }
 
 /**

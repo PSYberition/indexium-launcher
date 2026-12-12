@@ -13,11 +13,16 @@ class TutorialStepsTest {
     }
 
     @Test fun oneStepOffersContactsAndShortcuts() {
-        val offering = steps.filter { it.actions.isNotEmpty() }
+        val offering = steps.filter { TutorialAction.Contacts in it.actions }
         assertEquals(1, offering.size)
         assertEquals(listOf(TutorialAction.Contacts, TutorialAction.Shortcuts), offering.single().actions)
         assertTrue(offering.single().body.contains("default launcher"))
         assertTrue(offering.single().body.contains("contacts", ignoreCase = true))
+    }
+
+    @Test fun theFavoritesStepOffersFavoritesAndAnIconPack() {
+        val favorites = steps.single { it.title == "Favorites" }
+        assertEquals(listOf(TutorialAction.Favorites, TutorialAction.IconPack), favorites.actions)
     }
 
     @Test fun settingsIsStillTheLastStep() {

@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
         keepSystemBarIconsLight()
         viewModel.refreshSources()
         viewModel.refreshSingleColumnDefault()
+        viewModel.refreshLargeIconsDefault()
         updater.onResume()
         resumeTick.intValue++
         // Coming back from the uninstall prompt or App info is not "coming home": stay on the current page.
@@ -340,6 +341,11 @@ class MainActivity : ComponentActivity() {
                         coloredCards = iconStyle.coloredCards,
                         searchBarHeight = barHeight,
                         onBack = { page = Page.Home },
+                        onOpenSettings = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            page = Page.Settings
+                        },
                     )
                     Page.Settings -> {
                         val resume = resumeTick.intValue
@@ -374,19 +380,54 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { viewModel.showTutorialIfUnseen(com.psyberition.indexium.data.TutorialStore.BASICS) }
                 val contactsOn by viewModel.contactsEnabled.collectAsState()
                 val shortcutsOn by viewModel.shortcutsEnabled.collectAsState()
+                // The tutorial's "Choose favorites" and "Choose icon pack" pickers, shown over the tutorial.
+                var tutorialPicker by rememberSaveable { mutableStateOf<com.psyberition.indexium.ui.TutorialAction?>(null) }
+                val tutorialPacks = if (tutorial != null) {
+                    rememberIconPacks(resumeTick.intValue, viewModel::cachedIconPacks) { viewModel.installedIconPacks() }
+                } else null
+                val tutorialFavorites by viewModel.favorites.collectAsState()
+                val tutorialIconPack by viewModel.iconPack.collectAsState()
                 tutorial?.let { id ->
                     com.psyberition.indexium.ui.TutorialOverlay(
                         id = id,
-                        onFinish = viewModel::finishTutorial,
+                        onFinish = { tutorialPicker = null; viewModel.finishTutorial() },
                         contactsOn = contactsOn,
                         shortcutsOn = shortcutsOn,
                         onTurnOn = { action ->
                             when (action) {
                                 com.psyberition.indexium.ui.TutorialAction.Contacts -> if (!contactsOn) toggleContacts()
                                 com.psyberition.indexium.ui.TutorialAction.Shortcuts -> turnOnShortcutsFromTutorial()
+                                com.psyberition.indexium.ui.TutorialAction.Favorites,
+                                com.psyberition.indexium.ui.TutorialAction.IconPack -> tutorialPicker = action
                             }
                         },
+                        favoritesCount = tutorialFavorites.size,
+                        iconPacksAvailable = !tutorialPacks.isNullOrEmpty(),
+                        iconPackLabel = tutorialIconPack?.let { IconPacks.label(this@MainActivity, it) },
                     )
+                    if (tutorialPicker == com.psyberition.indexium.ui.TutorialAction.Favorites) {
+                        val directory by viewModel.directory.collectAsState()
+                        val favoriteKeys by viewModel.favoriteKeys.collectAsState()
+                        val apps = remember(directory) { directory.appResults("") }
+                        com.psyberition.indexium.ui.FavoritesPickerDialog(
+                            apps = apps,
+                            isFavorite = { viewModel.isFavorite(it, favoriteKeys) },
+                            onToggle = { if (viewModel.isFavorite(it, favoriteKeys)) viewModel.removeFavorite(it) else viewModel.addFavorite(it) },
+                            onDismiss = { tutorialPicker = null },
+                            vm = viewModel,
+                            iconEpoch = iconEpoch,
+                        )
+                    } else if (tutorialPicker == com.psyberition.indexium.ui.TutorialAction.IconPack) {
+                        IconPackDialog(
+                            packs = tutorialPacks,
+                            selected = tutorialIconPack,
+                            onSelect = {
+                                viewModel.setIconPack(it)
+                                tutorialPicker = null
+                            },
+                            onDismiss = { tutorialPicker = null },
+                        )
+                    }
                 }
                 }
                 }

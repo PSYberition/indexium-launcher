@@ -208,7 +208,8 @@ private fun EmptyHistory(modifier: Modifier, padding: PaddingValues) {
 
 /**
  * The app drawer: every app, alphabetical, bottom-up. The search only looks at apps. The round
- * button (and system Back) returns to the history page.
+ * button (and system Back) returns to the history page; holding the round button opens Settings,
+ * like holding the drawer button on the History page.
  */
 @Composable
 fun AppDrawerScreen(
@@ -218,6 +219,7 @@ fun AppDrawerScreen(
     coloredCards: Boolean,
     searchBarHeight: Dp,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val directory by viewModel.directory.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
@@ -270,8 +272,9 @@ fun AppDrawerScreen(
                 query = query,
                 onQueryChange = { query = it },
                 hint = "Search apps",
-                buttonDescription = "Back",
+                buttonDescription = "Back (hold for Settings)",
                 onButton = back,
+                onButtonLongClick = onOpenSettings,
                 idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
                 onSearch = {
                     when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {

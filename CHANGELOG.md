@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.6
+
+- In the app drawer, holding the round back button beside the search bar now opens Settings, just
+  like holding the round button on the History page. The button looks the same.
+- The basics tutorial's Favorites card now has a **Choose favorites** button. It opens a list of your
+  apps; tap one to add it to your favorites, tap it again to remove it, then Done to go back to the
+  tutorial. When an icon pack is installed, the card also offers **Choose icon pack**.
+- Tablets and unfolded foldables (smallest width 600dp or more) now start with **Large icons** on.
+  If you have already chosen an icon size or changed another icon option, your choice stays.
+- Fixed: a shortcut from the Contacts app (for example a person's card added from Contacts) now
+  folds into that person's contact card when the full name matches, instead of showing up as a
+  separate card. It doesn't appear as a Call or Message option, and unlinking it sticks.
+
 ## 0.9.5
 
 - New: the Call and Message buttons on a contact card work like Android's. If the person has

@@ -164,6 +164,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val singleColumn: StateFlow<Boolean> = repository.singleColumn
     fun setSingleColumn(on: Boolean) = repository.setSingleColumn(on)
     fun refreshSingleColumnDefault() = repository.refreshSingleColumnDefault()
+    fun refreshLargeIconsDefault() = repository.refreshLargeIconsDefault()
 
     val leftHanded: StateFlow<Boolean> = repository.leftHanded
     fun setLeftHanded(on: Boolean) = repository.setLeftHanded(on)
@@ -375,6 +376,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
      */
     fun contactActionOptions(action: ContactAction, dir: Directory, contact: ContactEntry): List<ActionOption> {
         val shortcuts = dir.links.childrenOf(contact.key).mapNotNull(dir::shortcut)
+            .filter { !ShortcutFolding.isContactsApp(it.packageName) }
             .filter { ShortcutFolding.classify(it.label, it.packageName, it.categories) == action }
             .map { ActionShortcut(it.key, it.label, it.packageName, it.appLabel) }
         return ContactActionOptions.build(systemOption(action), shortcuts)
@@ -392,6 +394,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     suspend fun launcherDefaultChoices(action: ContactAction): List<ActionOption> = withContext(Dispatchers.IO) {
         val system = systemOption(action)
         val fromShortcuts = directory.value.shortcuts
+            .filter { !ShortcutFolding.isContactsApp(it.packageName) }
             .filter { ShortcutFolding.classify(it.label, it.packageName, it.categories) == action }
             .map { ActionOption(it.packageName, it.appLabel) }
             .distinctBy { it.packageName }

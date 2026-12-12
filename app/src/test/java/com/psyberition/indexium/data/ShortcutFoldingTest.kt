@@ -29,6 +29,41 @@ class ShortcutFoldingTest {
         assertNull(ShortcutFolding.classify("Jane Doe", "com.example.maps"))
     }
 
+    @Test fun contactsAppShortcutsFoldIntoTheMatchingContact() {
+        val rebecca = FoldContact("contact:rebecca", "Rebecca Dawn Matthies")
+        for (pkg in listOf("com.google.android.contacts", "com.android.contacts", "com.samsung.android.contacts")) {
+            val s = shortcut("Rebecca Dawn Matthies", pkg = pkg)
+            assertEquals(listOf("contact:rebecca" to s.key), ShortcutFolding.plan(listOf(s), listOf(rebecca, jane), LinkState()))
+        }
+        val reordered = shortcut("Matthies, Rebecca Dawn", pkg = "com.google.android.contacts")
+        assertEquals(listOf("contact:rebecca" to reordered.key), ShortcutFolding.plan(listOf(reordered), listOf(rebecca), LinkState()))
+    }
+
+    @Test fun contactsAppShortcutsAreNeverCallsOrMessages() {
+        assertNull(ShortcutFolding.classify("Rebecca Dawn Matthies", "com.google.android.contacts"))
+        assertTrue(ShortcutFolding.isContactsApp("com.google.android.contacts"))
+        assertFalse(ShortcutFolding.isContactsApp("com.whatsapp"))
+    }
+
+    @Test fun contactsAppShortcutsFollowTheSameMatchingRules() {
+        val firstNameOnly = shortcut("Jane", pkg = "com.google.android.contacts")
+        assertEquals(emptyList<Pair<String, String>>(), ShortcutFolding.plan(listOf(firstNameOnly), listOf(jane), LinkState()))
+        val shared = shortcut("Mom", pkg = "com.android.contacts")
+        val twoMoms = listOf(mom, FoldContact("contact:mom2", "Mom"))
+        assertEquals(emptyList<Pair<String, String>>(), ShortcutFolding.plan(listOf(shared), twoMoms, LinkState()))
+        val otherApp = shortcut("Jane Doe", pkg = "com.example.maps")
+        assertEquals(emptyList<Pair<String, String>>(), ShortcutFolding.plan(listOf(otherApp), listOf(jane), LinkState()))
+    }
+
+    @Test fun unlinkingAContactsAppShortcutSticks() {
+        val s = shortcut("Jane Doe", pkg = "com.google.android.contacts")
+        val contacts = listOf(jane)
+        var links = LinkState().withAutoLinks(ShortcutFolding.plan(listOf(s), contacts, LinkState()))
+        assertEquals(listOf(s.key), links.childrenOf("contact:jane"))
+        links = links.unlink(s.key)
+        assertEquals(emptyList<Pair<String, String>>(), ShortcutFolding.plan(listOf(s), contacts, links))
+    }
+
     @Test fun matchesTheWholeNameOnly() {
         assertTrue(ShortcutFolding.matchesContact("Jane Doe", "Jane Doe"))
         assertTrue(ShortcutFolding.matchesContact("jane  DOE", "Jane Doe"))

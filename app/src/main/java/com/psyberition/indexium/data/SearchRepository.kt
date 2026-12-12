@@ -191,7 +191,7 @@ class SearchRepository(
     fun setPhotoChoice(primary: String, child: String?) = updateLinks { it.withPhotoChoice(primary, child) }
 
     /**
-     * Links calling and messaging shortcuts to the contact they are named after (see [ShortcutFolding]).
+     * Links calling and messaging shortcuts, and Contacts app shortcuts, to the contact they are named after (see [ShortcutFolding]).
      * Runs whenever the contacts or the shortcuts were just re-read.
      */
     private fun autoFoldShortcuts() {

@@ -36,6 +36,13 @@ object ShortcutFolding {
         "com.google.android.apps.dynamite", "com.microsoft.teams", "us.zoom.videomeetings",
     )
 
+    /** Contacts apps, whose per-person shortcuts open the contact itself (not a call or a message). */
+    private val contactsPackages = setOf(
+        "com.google.android.contacts", "com.android.contacts", "com.samsung.android.contacts",
+        "com.samsung.android.app.contacts", "com.oneplus.contacts", "com.oplus.contacts",
+        "com.sonyericsson.android.socialphonebook", "com.motorola.contacts",
+    )
+
     /**
      * Whether a shortcut is for calling a person or messaging one, or null when it is neither (a
      * "New incognito tab" shortcut, a map shortcut...). A call word in the label wins, then a message
@@ -54,6 +61,12 @@ object ShortcutFolding {
     }
 
     /**
+     * Whether a shortcut comes from a Contacts app. Such a shortcut opens the person's contact page;
+     * it is never offered as a way to call or message them, whatever its label says.
+     */
+    fun isContactsApp(packageName: String): Boolean = packageName in contactsPackages
+
+    /**
      * Whether a shortcut labeled [label] is clearly about the contact named [contactName]: the same
      * words in any order ("Doe, Jane" for "Jane Doe"), once without anything stripped and once with
      * the call/message words around the name removed ("Call Jane Doe", "Chat with Jane Doe"). A
@@ -69,8 +82,8 @@ object ShortcutFolding {
     }
 
     /**
-     * The shortcuts to link now, as (contact key, shortcut key). Only calling and messaging shortcuts
-     * that are not linked yet, were not unlinked by the user (see [LinkState.autoSkip]) and match
+     * The shortcuts to link now, as (contact key, shortcut key). Only calling and messaging shortcuts,
+     * and shortcuts from a Contacts app, that are not linked yet, were not unlinked by the user (see [LinkState.autoSkip]) and match
      * exactly one person; a name shared by two different contacts is left alone.
      */
     fun plan(shortcuts: List<FoldShortcut>, contacts: List<FoldContact>, links: LinkState): List<Pair<String, String>> {
@@ -84,7 +97,9 @@ object ShortcutFolding {
         val out = ArrayList<Pair<String, String>>()
         for (shortcut in shortcuts) {
             if (shortcut.key in links.autoSkip || links.isLinked(shortcut.key)) continue
-            if (classify(shortcut.label, shortcut.packageName, shortcut.categories) == null) continue
+            if (classify(shortcut.label, shortcut.packageName, shortcut.categories) == null &&
+                !isContactsApp(shortcut.packageName)
+            ) continue
             val all = words(shortcut.label)
             val stripped = all.filterNot { it in noiseWords }.sorted()
             val people = LinkedHashSet<String>()

@@ -39,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.psyberition.indexium.data.TutorialStore
 
 /** A button a tutorial step can offer to do something right there, using the normal Settings flow. */
-enum class TutorialAction { Contacts, Shortcuts }
+/** What a tutorial button does; Favorites and IconPack open a picker and return to the tutorial. */
+enum class TutorialAction { Contacts, Shortcuts, Favorites, IconPack }
 
 /** One step of a tutorial: a short title and one or two sentences, and optionally buttons that turn something on. */
 data class TutorialStep(val title: String, val body: String, val actions: List<TutorialAction> = emptyList())
@@ -67,6 +68,7 @@ private val BasicsSteps = listOf(
     TutorialStep(
         "Favorites",
         "Choose Add to favorites in an app's menu. Your favorites appear in a row above the search bar.",
+        actions = listOf(TutorialAction.Favorites, TutorialAction.IconPack),
     ),
     TutorialStep(
         "Search more",
@@ -94,6 +96,9 @@ fun TutorialOverlay(
     contactsOn: Boolean = false,
     shortcutsOn: Boolean = false,
     onTurnOn: (TutorialAction) -> Unit = {},
+    favoritesCount: Int = 0,
+    iconPacksAvailable: Boolean = false,
+    iconPackLabel: String? = null,
 ) {
     val steps = remember(id) { tutorialSteps(id) }
     if (steps.isEmpty()) {
@@ -166,14 +171,30 @@ fun TutorialOverlay(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (action in step.actions) {
-                            val on = if (action == TutorialAction.Contacts) contactsOn else shortcutsOn
-                            val name = if (action == TutorialAction.Contacts) "contacts" else "app shortcuts"
-                            PillButton(
-                                if (on) "Search $name: on" else "Turn on $name",
-                                onClick = { onTurnOn(action) },
-                                enabled = !on,
-                                iconRes = if (on) com.psyberition.indexium.R.drawable.ic_check else null,
-                            )
+                            // The icon pack offer only makes sense when an icon pack is installed.
+                            if (action == TutorialAction.IconPack && !iconPacksAvailable) continue
+                            when (action) {
+                                TutorialAction.Contacts, TutorialAction.Shortcuts -> {
+                                    val on = if (action == TutorialAction.Contacts) contactsOn else shortcutsOn
+                                    val name = if (action == TutorialAction.Contacts) "contacts" else "app shortcuts"
+                                    PillButton(
+                                        if (on) "Search $name: on" else "Turn on $name",
+                                        onClick = { onTurnOn(action) },
+                                        enabled = !on,
+                                        iconRes = if (on) com.psyberition.indexium.R.drawable.ic_check else null,
+                                    )
+                                }
+                                TutorialAction.Favorites -> PillButton(
+                                    if (favoritesCount > 0) "Choose favorites ($favoritesCount)" else "Choose favorites",
+                                    onClick = { onTurnOn(action) },
+                                    iconRes = if (favoritesCount > 0) com.psyberition.indexium.R.drawable.ic_check else null,
+                                )
+                                TutorialAction.IconPack -> PillButton(
+                                    if (iconPackLabel != null) "Icon pack: $iconPackLabel" else "Choose icon pack",
+                                    onClick = { onTurnOn(action) },
+                                    iconRes = if (iconPackLabel != null) com.psyberition.indexium.R.drawable.ic_check else null,
+                                )
+                            }
                         }
                     }
                 }
