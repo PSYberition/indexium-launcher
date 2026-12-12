@@ -30,6 +30,9 @@ class TutorialStore(context: Context) {
 
     companion object {
         const val BASICS = "basics"
+
+        /** The tag editor's own short tutorial, shown the first time it is opened. */
+        const val TAG_EDITOR = "tag_editor"
         private const val PREFS = "indexium"
 
         fun seenKey(id: String) = "tutorial_seen_$id"

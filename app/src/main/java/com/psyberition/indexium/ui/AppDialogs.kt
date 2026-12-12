@@ -87,6 +87,7 @@ fun EditTagsDialog(
     suggestions: List<String>,
     onChange: (List<String>) -> Unit,
     onDismiss: () -> Unit,
+    onManage: (() -> Unit)? = null,
 ) {
     var typed by rememberSaveable(app.key) { mutableStateOf("") }
     val tags = app.tags
@@ -139,8 +140,9 @@ fun EditTagsDialog(
         }
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = if (LocalHandedness.current == Handedness.Right) Arrangement.End else Arrangement.Start,
+            horizontalArrangement = Arrangement.spacedBy(10.dp, LocalHandedness.current.horizontalAlignment),
         ) {
+            if (onManage != null) PillButton("Manage tags", { add(typed); onManage() })
             PillButton("Done", { add(typed); onDismiss() }, primary = true)
         }
     }

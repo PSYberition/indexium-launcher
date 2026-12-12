@@ -48,6 +48,7 @@ data class TutorialStep(val title: String, val body: String, val actions: List<T
 /** The steps of the tutorial [id]; empty for an unknown id. */
 fun tutorialSteps(id: String): List<TutorialStep> = when (id) {
     TutorialStore.BASICS -> BasicsSteps
+    TutorialStore.TAG_EDITOR -> TagEditorSteps
     else -> emptyList()
 }
 
@@ -80,6 +81,22 @@ private val BasicsSteps = listOf(
     TutorialStep(
         "Settings",
         "Long-press the round button beside the search bar to open Settings, where you can change how Indexium looks and works.",
+    ),
+)
+
+/** The tag editor's tutorial, shown the first time it opens: three short cards. */
+internal val TagEditorSteps = listOf(
+    TutorialStep(
+        "Editing a tag",
+        "You're editing one tag, shown in the bar above the search field. Tap an app to add it to the tag, and tap it again to take it out.",
+    ),
+    TutorialStep(
+        "What's in the tag",
+        "Apps in the tag shrink slightly and get a colored outline and a check. Search for an app to find it faster; your choices are kept.",
+    ),
+    TutorialStep(
+        "When you're done",
+        "Tap Done, the check button or Back to leave. You can create, rename and delete tags any time in Settings under Search, or from an app's Edit tags.",
     ),
 )
 

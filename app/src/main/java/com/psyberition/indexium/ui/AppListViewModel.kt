@@ -31,6 +31,7 @@ import com.psyberition.indexium.data.LinkState
 import com.psyberition.indexium.data.RenderedIcon
 import com.psyberition.indexium.data.SearchRepository
 import com.psyberition.indexium.data.ShortcutEntry
+import com.psyberition.indexium.data.TagBook
 import com.psyberition.indexium.data.TutorialStore
 import kotlinx.coroutines.Dispatchers
 import com.psyberition.indexium.data.SEARCH_APP_ICON_PREFIX
@@ -66,7 +67,7 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     /** Shows the tutorial [id] if it hasn't been seen yet (for the first time its screen opens). */
     fun showTutorialIfUnseen(id: String) {
-        if (!tutorials.isSeen(id)) _tutorial.value = id
+        if (_tutorial.value == null && !tutorials.isSeen(id)) _tutorial.value = id
     }
 
     /** Skip, Done or Back: closes the tutorial on screen and marks it seen. */
@@ -146,6 +147,39 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
 
     /** Gives [entry] a custom name, or goes back to its own name if [name] is blank or the original. */
     fun renameApp(entry: AppEntry, name: String) = repository.setAppName(entry, name)
+
+    /** The user's tags: every tag with the apps that carry it. */
+    val tagBook: StateFlow<TagBook> = repository.tags.book
+
+    private val _editingTag = MutableStateFlow<String?>(null)
+
+    /** The tag the app drawer is editing (tapping apps adds or removes them), or null outside edit mode. */
+    val editingTag: StateFlow<String?> = _editingTag.asStateFlow()
+
+    /** Puts the app drawer into edit mode for [tag]; the tag editor's tutorial shows the first time. */
+    fun startTagEdit(tag: String) {
+        _editingTag.value = tag
+        showTutorialIfUnseen(TutorialStore.TAG_EDITOR)
+    }
+
+    fun stopTagEdit() {
+        _editingTag.value = null
+    }
+
+    /** Taps in edit mode: adds the app to the tag being edited, or takes it out. */
+    fun toggleInEditedTag(app: AppEntry) {
+        _editingTag.value?.let { repository.tags.toggle(app.key, it) }
+    }
+
+    /** Creates an empty tag; returns its name, or null if it is blank or already exists. */
+    fun createTag(typed: String): String? = repository.tags.create(typed)
+
+    fun renameTag(old: String, typed: String): Boolean = repository.tags.rename(old, typed)
+
+    fun deleteTag(tag: String) {
+        if (_editingTag.value == tag) _editingTag.value = null
+        repository.tags.delete(tag)
+    }
 
     /** Replaces the user's tags on [entry]. */
     fun setAppTags(entry: AppEntry, tags: List<String>) = repository.setAppTags(entry, tags)

@@ -23,6 +23,7 @@ Pressing Home returns to History and clears the search.
 **Search**
 - One search bar on every page; matches app names, your own tags and (optionally) contacts and app
   shortcuts. Name matches rank above tag-only matches.
+  Make and manage tags in Settings > Search > Tags, and tap apps in the drawer to add them to a tag.
 - A **search apps bar** replaces the favorites dock while you type: tap a browser, YouTube, the Play
   Store, Maps, Spotify and so on to run your query there. You choose which apps appear and which one
   is the default search. The magnifier opens the top result, or searches in the default app when

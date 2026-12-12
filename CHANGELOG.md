@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.7
+
+- New: **tag editor**. Settings > Search > **Tags** lists your tags (and from an app's **Edit tags**
+  there is a **Manage tags** button). Make a new tag, rename it with the pencil, or delete it with
+  the bin (it asks first and doesn't touch the apps). Search still finds an app by any of its tags.
+- Tap a tag to edit it: the app drawer opens in edit mode with a bar above the search field showing
+  the tag, how many apps are in it and **Done**. Tap an app to add it to the tag and tap it again to
+  take it out. Apps in the tag shrink slightly and get an outline in your Material You colour with a
+  small check, like selecting photos in Google Photos (no animation when Remove animations is on).
+  Back, Done or the check button leave edit mode. A new tag goes straight into editing.
+- The first time you open the tag editor, a three-card tutorial explains it (with Skip).
+- Tags you made before keep working; a tag now stays even when no app has it.
 ## 0.9.6
 
 - In the app drawer, holding the round back button beside the search bar now opens Settings, just

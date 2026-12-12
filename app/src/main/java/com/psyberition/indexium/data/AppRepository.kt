@@ -53,15 +53,15 @@ class AppRepository(
         namePrefs.all.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap(),
     )
 
-    /** The user's tags by [AppEntry.key]; none by default. One preference per app, in their own file. */
-    private val tagPrefs = appContext.getSharedPreferences("indexium_app_tags", Context.MODE_PRIVATE)
-    private val customTags = MutableStateFlow(
-        tagPrefs.all.mapNotNull { (key, value) -> (value as? String)?.let(::decodeTags)?.takeIf { it.isNotEmpty() }?.let { key to it } }.toMap(),
+    /** The user's tags: each app's own, and the tags that exist on their own. */
+    val tags = TagRepository(
+        PrefsTagStorage(appContext.getSharedPreferences("indexium_app_tags", Context.MODE_PRIVATE)),
+        PrefsTagStorage(appContext.getSharedPreferences("indexium_tag_names", Context.MODE_PRIVATE)),
     )
 
     /** The apps with custom names and tags applied, sorted by the name shown. */
-    val apps: StateFlow<List<AppEntry>> = combine(rawApps, customNames, customTags) { raw, names, tags ->
-        raw.withCustomizations(names, tags)
+    val apps: StateFlow<List<AppEntry>> = combine(rawApps, customNames, tags.book) { raw, names, book ->
+        raw.withCustomizations(names, book.byApp)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -428,10 +428,8 @@ class AppRepository(
             .sortedAlphabetically()
 
     /** Replaces the tags of [entry] with [tags] (cleaned; an empty list removes them). */
-    fun setAppTags(entry: AppEntry, tags: List<String>) {
-        val clean = cleanTags(tags)
-        tagPrefs.edit().apply { if (clean.isEmpty()) remove(entry.key) else putString(entry.key, encodeTags(clean)) }.apply()
-        customTags.value = customTags.value.toMutableMap().also { if (clean.isEmpty()) it.remove(entry.key) else it[entry.key] = clean }
+    fun setAppTags(entry: AppEntry, tagList: List<String>) {
+        tags.setAppTags(entry.key, tagList)
     }
 
     /** Gives [entry] the custom name [typed], or goes back to its original name if that is blank or unchanged. */

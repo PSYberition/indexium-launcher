@@ -87,6 +87,7 @@ object SettingId {
     const val SurfaceStyle = "surface_style"
     const val DefaultSearch = "default_search"
     const val SearchApps = "search_apps"
+    const val Tags = "tags"
     const val ForcePortrait = "force_portrait"
     const val SingleColumn = "single_column"
     const val LeftHanded = "left_handed"
@@ -128,6 +129,7 @@ fun buildSettingEntries(
     historyFit: Int? = null,
     callDefaultLabel: String = ASK_LABEL,
     messageDefaultLabel: String = ASK_LABEL,
+    tagsSummary: String = "None yet",
 ): List<SettingEntry> = listOf(
     SettingEntry(
         SettingId.CompactSearchBar, "Compact search bar", SettingKind.Toggle,
@@ -245,6 +247,13 @@ fun buildSettingEntries(
         subtitle = searchAppsSummary,
         keywords = "search apps bar choose enabled shown browser music google youtube play store",
         iconRes = R.drawable.ic_apps,
+    ),
+    SettingEntry(
+        SettingId.Tags, "Tags", SettingKind.Choice,
+        subtitle = tagsSummary,
+        description = "Create, rename and delete tags, and pick which apps have each one. Search finds an app by its tags",
+        keywords = "tags tag label group organize categories edit apps find",
+        iconRes = R.drawable.ic_label,
     ),
     SettingEntry("header_search", "Search", SettingKind.Header),
 ) + updateRows + listOf(

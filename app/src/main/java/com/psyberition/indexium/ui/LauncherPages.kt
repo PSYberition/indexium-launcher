@@ -228,6 +228,13 @@ fun AppDrawerScreen(
     val focusManager = LocalFocusManager.current
     var overlay by remember { mutableStateOf<Overlay?>(null) }
 
+    // Tag edit mode: tapping an app adds it to the tag (or takes it out) instead of opening it.
+    val editingTag by viewModel.editingTag.collectAsState()
+    val tagBook by viewModel.tagBook.collectAsState()
+    val editing = editingTag != null
+    val pickedKeys = remember(tagBook, editingTag) { editingTag?.let { tagBook.appsWith(it) }.orEmpty() }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     val items = remember(directory, query) { directory.appResults(query) }
     val singleColumn by viewModel.singleColumn.collectAsState()
 
@@ -237,9 +244,31 @@ fun AppDrawerScreen(
         onBack()
     }
     BackHandler(onBack = back)
+    // Back leaves tag editing first (staying in the drawer).
+    val doneEditing = {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        viewModel.stopTagEdit()
+    }
+    BackHandler(enabled = editing, onBack = doneEditing)
     LaunchedEffect(query) { gridState.scrollToItem(0) }
 
-    val actions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
+    val menuActions = rememberResultActions(viewModel, setOverlay = { overlay = it }, source = MenuSource.Grid)
+    val actions = if (!editing) menuActions else remember(menuActions, viewModel) {
+        ResultActions(
+            cachedIcon = menuActions.cachedIcon,
+            loadIcon = menuActions.loadIcon,
+            cachedBadge = menuActions.cachedBadge,
+            loadBadge = menuActions.loadBadge,
+            onClick = { item ->
+                if (item is AppItem) {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    viewModel.toggleInEditedTag(item.app)
+                }
+            },
+            onLongClick = {},
+        )
+    }
     HomeOverlays(overlay = overlay, setOverlay = { overlay = it }, vm = viewModel, dir = directory)
     val runDefaultSearch = rememberRunDefaultSearch(viewModel)
     val hasDefaultSearchApp = rememberDefaultSearchApp(viewModel) != null
@@ -247,13 +276,15 @@ fun AppDrawerScreen(
     val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
     val capacity = remember(iconLarge) { viewModel.favoriteCapacity() }
     val searchApps = rememberSearchAppsBar(viewModel, capacity)
-    val showSearchApps = query.isNotBlank() && searchApps.isNotEmpty()
+    val showSearchApps = !editing && query.isNotBlank() && searchApps.isNotEmpty()
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
-        dockHeight = if (showSearchApps) cardHeight(iconSize) else 0.dp,
-        dock = {
-            SearchAppsBar(
+        dockHeight = if (editing) TagBannerHeight else if (showSearchApps) cardHeight(iconSize) else 0.dp,
+        dock = if (!editing && !showSearchApps) null else ({
+            if (editing) {
+                TagEditBanner(editingTag.orEmpty(), pickedKeys.size, onDone = doneEditing)
+            } else SearchAppsBar(
                 apps = searchApps,
                 coloredCards = coloredCards,
                 iconSize = iconSize,
@@ -266,17 +297,18 @@ fun AppDrawerScreen(
                 },
                 onLongPress = { overlay = Overlay.SearchAppMenu(it.packageName) },
             )
-        },
+        }),
         bottomBar = {
             BottomBar(
                 query = query,
                 onQueryChange = { query = it },
                 hint = "Search apps",
-                buttonDescription = "Back (hold for Settings)",
-                onButton = back,
-                onButtonLongClick = onOpenSettings,
-                idleIcon = { RoundButtonGlyph(R.drawable.ic_back) },
+                buttonDescription = if (editing) "Done editing tag" else "Back (hold for Settings)",
+                onButton = if (editing) doneEditing else back,
+                onButtonLongClick = if (editing) null else onOpenSettings,
+                idleIcon = { RoundButtonGlyph(if (editing) R.drawable.ic_check else R.drawable.ic_back) },
                 onSearch = {
+                    if (editing) return@BottomBar
                     when (searchButtonTap(query, hasTopResult = items.isNotEmpty(), searchAppWhenEmpty = hasDefaultSearchApp)) {
                         SearchButtonTap.OpenTopResult -> items.firstOrNull()?.let(actions.onClick)
                         SearchButtonTap.DefaultSearchApp -> runDefaultSearch(query) { query = "" }
@@ -297,6 +329,7 @@ fun AppDrawerScreen(
             contentPadding = padding,
             singleColumn = singleColumn,
             selectedKey = (overlay as? Overlay.Menu)?.item?.key,
+            selectedKeys = if (editing) pickedKeys else emptySet(),
             arriveOnOpen = true,
         )
     }

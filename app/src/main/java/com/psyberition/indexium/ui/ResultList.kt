@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -98,6 +99,8 @@ fun ResultList(
     userScrollEnabled: Boolean = true,
     /** Key of the card whose context menu is open (shown as selected), if any. */
     selectedKey: String? = null,
+    /** Keys of cards shown as picked in an edit mode (outlined and checked), like a gallery selection. */
+    selectedKeys: Set<String> = emptySet(),
     /** Play the arrival animation for the cards visible as the page opens (the app drawer). */
     arriveOnOpen: Boolean = false,
 ) {
@@ -113,7 +116,7 @@ fun ResultList(
         animateRows = true,
         arriveOnOpen = arriveOnOpen,
     ) { item, iconOnRight, corners ->
-        ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch, selected = item.key == selectedKey)
+        ResultCard(item, iconOnRight, corners, iconSize, height, actions, iconEpoch, selected = item.key == selectedKey || item.key in selectedKeys, checked = item.key in selectedKeys)
     }
 }
 
@@ -128,6 +131,7 @@ private fun ResultCard(
     actions: ResultActions,
     iconEpoch: Int,
     selected: Boolean,
+    checked: Boolean,
 ) {
     val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
     val press = rememberPressMotion()
@@ -164,9 +168,9 @@ private fun ResultCard(
         if (iconOnRight) {
             label(TextAlign.End)
             Spacer(Modifier.width(CardIconLabelSpacing))
-            ItemIcon(item, icon, iconSize, badgeAtStart = true, actions, iconEpoch)
+            ItemIcon(item, icon, iconSize, badgeAtStart = true, actions, iconEpoch, checked)
         } else {
-            ItemIcon(item, icon, iconSize, badgeAtStart = false, actions, iconEpoch)
+            ItemIcon(item, icon, iconSize, badgeAtStart = false, actions, iconEpoch, checked)
             Spacer(Modifier.width(CardIconLabelSpacing))
             label(TextAlign.Start)
         }
@@ -217,6 +221,7 @@ internal fun ItemIcon(
     badgeAtStart: Boolean,
     actions: ResultActions,
     iconEpoch: Int,
+    checked: Boolean = false,
 ) {
     Box(Modifier.size(size)) {
         if (icon != null) Image(bitmap = icon.image, contentDescription = null, modifier = Modifier.fillMaxSize())
@@ -229,6 +234,30 @@ internal fun ItemIcon(
             is ContactItem -> if (item.linkedCount > 0) LinkBadge(corner)
             is AppItem -> Unit
         }
+        if (checked) {
+            CheckBadge(
+                Modifier
+                    .align(if (badgeAtStart) Alignment.TopStart else Alignment.TopEnd)
+                    .offset(x = if (badgeAtStart) (-4).dp else 4.dp, y = (-4).dp),
+            )
+        }
+    }
+}
+
+/** The small check on a card picked in an edit mode, in the accent colour. */
+@Composable
+private fun CheckBadge(modifier: Modifier) {
+    val accent = rememberAccentColor()
+    Box(
+        modifier.size(BadgeSize).clip(CircleShape).background(accent).border(1.5.dp, BadgeRing, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_check),
+            contentDescription = "In tag",
+            colorFilter = ColorFilter.tint(if (accent.luminance() > 0.5f) Color.Black else Color.White),
+            modifier = Modifier.size(12.dp),
+        )
     }
 }
 

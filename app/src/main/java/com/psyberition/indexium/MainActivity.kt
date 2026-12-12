@@ -97,6 +97,7 @@ import com.psyberition.indexium.ui.ListPageFrame
 import com.psyberition.indexium.ui.SettingId
 import com.psyberition.indexium.ui.SettingKind
 import com.psyberition.indexium.ui.SettingsDialog
+import com.psyberition.indexium.ui.TagManagerDialog
 import com.psyberition.indexium.ui.SettingsHandlers
 import com.psyberition.indexium.ui.SettingsList
 import com.psyberition.indexium.ui.buildSettingEntries
@@ -298,8 +299,17 @@ class MainActivity : ComponentActivity() {
 
                 val resetCount = homeResetCount.intValue
                 var query by rememberSaveable { mutableStateOf("") }
+                // Choosing a tag to edit (from Settings or an app's tag dialog) opens the app drawer in edit mode.
+                val editingTag by viewModel.editingTag.collectAsState()
+                LaunchedEffect(editingTag) {
+                    if (editingTag != null && page != Page.Drawer) {
+                        page = Page.Drawer
+                        query = ""
+                    }
+                }
                 LaunchedEffect(resetCount) {
                     if (resetCount > 0) {
+                        viewModel.stopTagEdit()
                         page = Page.Home
                         query = ""
                         focusManager.clearFocus(force = true)
@@ -497,11 +507,13 @@ private fun SettingsScreen(
     val forcePortrait by viewModel.forcePortrait.collectAsState()
     val singleColumn by viewModel.singleColumn.collectAsState()
     val leftHanded by viewModel.leftHanded.collectAsState()
-    val all = remember(isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, historyFit, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows, callDefaultLabel, messageDefaultLabel) {
+    val tagBook by viewModel.tagBook.collectAsState()
+    val tagsSummary = when (val n = tagBook.names.size) { 0 -> "None yet"; 1 -> "1 tag"; else -> "$n tags" }
+    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar, forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, historyFit, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows, callDefaultLabel, messageDefaultLabel) {
         buildSettingEntries(
             isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, compactSearchBar,
             forcePortrait, singleColumn, leftHanded, excludeFavorites, historyMax, surfaceStyle, defaultSearchLabel, searchAppsSummary, updateRows,
-            historyFit, callDefaultLabel, messageDefaultLabel,
+            historyFit, callDefaultLabel, messageDefaultLabel, tagsSummary,
         )
     }
     val visible = remember(all, query) { filterSettings(all, query) }
@@ -600,6 +612,17 @@ private fun SettingsScreen(
             onToggle = { app, on -> viewModel.setSearchAppEnabled(app.packageName, on) },
             onDismiss = { dialog = null },
         )
+        SettingsDialog.Tags -> TagManagerDialog(
+            book = tagBook,
+            onCreate = viewModel::createTag,
+            onRename = viewModel::renameTag,
+            onDelete = viewModel::deleteTag,
+            onEdit = { tag ->
+                dialog = null
+                viewModel.startTagEdit(tag)
+            },
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.WallpaperTarget -> WallpaperTargetDialog(
             onSelect = { target ->
                 val uri = pickedWallpaper
@@ -639,6 +662,7 @@ private fun SettingsScreen(
                 SettingId.SurfaceStyle -> dialog = SettingsDialog.SurfaceStyle
                 SettingId.DefaultSearch -> dialog = SettingsDialog.DefaultSearch
                 SettingId.SearchApps -> dialog = SettingsDialog.SearchApps
+                SettingId.Tags -> dialog = SettingsDialog.Tags
                 SettingId.LargeIcons -> viewModel.setLargeIcons(!style.large)
                 SettingId.ForceShape -> viewModel.setForceShape(!style.force)
                 SettingId.ColoredCards -> viewModel.setColoredCards(!style.coloredCards)

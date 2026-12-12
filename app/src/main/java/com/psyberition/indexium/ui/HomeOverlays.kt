@@ -25,6 +25,9 @@ sealed interface Overlay {
     /** Edit an app's tags (by [AppEntry.linkKey]). */
     data class EditTags(val appKey: String) : Overlay
 
+    /** The tag manager, opened from an app's tag dialog. */
+    data object ManageTags : Overlay
+
     /** A contact's mini card. */
     data class Card(val contactKey: String) : Overlay
 
@@ -84,11 +87,27 @@ fun HomeOverlays(
                 onDismiss = dismiss,
             )
         }
+        is Overlay.ManageTags -> {
+            val book by vm.tagBook.collectAsState()
+            TagManagerDialog(
+                book = book,
+                onCreate = vm::createTag,
+                onRename = vm::renameTag,
+                onDelete = vm::deleteTag,
+                onEdit = { tag ->
+                    dismiss()
+                    vm.startTagEdit(tag)
+                },
+                onDismiss = dismiss,
+            )
+        }
         is Overlay.EditTags -> {
+            val book by vm.tagBook.collectAsState()
             val app = dir.app(overlay.appKey)
             if (app == null) dismiss() else EditTagsDialog(
                 app = app,
-                suggestions = dir.allTags,
+                suggestions = book.names,
+                onManage = { setOverlay(Overlay.ManageTags) },
                 onChange = { vm.setAppTags(app, it) },
                 onDismiss = dismiss,
             )
