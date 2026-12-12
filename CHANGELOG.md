@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0
+
+- First stable release. No changes from 0.9.8 beyond the version.
+
 ## 0.9.8
 
 - **Updates** moved into Settings > **System**, between Replay tutorial and Info and Credits.
